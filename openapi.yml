@@ -114,6 +114,14 @@ paths:
         - $ref: '#/components/parameters/withOwnerParam'
         - $ref: '#/components/parameters/withLastMessageParam'
       responses:
+        "422":
+          $ref: "#/components/responses/InvalidPagination"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           description: List of chats
           content:
@@ -268,6 +276,12 @@ paths:
                   items:
                     $ref: '#/components/schemas/ParticipantInput'
       responses:
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '201':
           description: >-
             Chat created. `chat` is returned only with
@@ -320,21 +334,33 @@ paths:
                   message: Chat already exists
                 allOf:
                   - $ref: '#/components/schemas/StatusError'
-        '422':
-          description: >-
-            Validation failed, owner data missing (`Chat owner is required`),
-            or the create transaction failed.
+        "422":
+          description: Request validation failed. Examples use English validation messages.
           content:
             application/json:
               schema:
-                example:
+                anyOf:
+                  - $ref: "#/components/schemas/ValidationError"
+                  - $ref: "#/components/schemas/StatusError"
+                example: &a1
                   message: The chat.title field is required.
                   errors:
                     chat.title:
                       - The chat.title field is required.
-                oneOf:
-                  - $ref: '#/components/schemas/ValidationError'
-                  - $ref: '#/components/schemas/StatusError'
+              examples:
+                validation:
+                  summary: Invalid request data
+                  value: *a1
+                serverError:
+                  summary: Caught exception with APP_DEBUG=false
+                  value:
+                    status: false
+                    message: Server error
+                ownerMissing:
+                  summary: No owner supplied
+                  value:
+                    status: false
+                    message: Chat owner is required
 
   /chats/{chat_id}:
     parameters:
@@ -354,6 +380,12 @@ paths:
         - $ref: '#/components/parameters/withOwnerParam'
         - $ref: '#/components/parameters/withLastMessageParam'
       responses:
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           description: Chat details
           content:
@@ -427,6 +459,12 @@ paths:
                           - type: boolean
                           - type: 'null'
       responses:
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           description: >-
             Chat updated. `chat` is returned only with
@@ -467,19 +505,28 @@ paths:
                     $ref: '#/components/schemas/ChatResource'
         '404':
           $ref: '#/components/responses/NotFound'
-        '422':
-          description: Validation failed or the update failed.
+        "422":
+          description: Request validation failed. Examples use English validation messages.
           content:
             application/json:
               schema:
-                example:
-                  message: The chat.id field must be a string.
+                anyOf:
+                  - $ref: "#/components/schemas/ValidationError"
+                  - $ref: "#/components/schemas/StatusError"
+                example: &a1
+                  message: The chat.id must be a string.
                   errors:
                     chat.id:
-                      - The chat.id field must be a string.
-                oneOf:
-                  - $ref: '#/components/schemas/ValidationError'
-                  - $ref: '#/components/schemas/StatusError'
+                      - The chat.id must be a string.
+              examples:
+                validation:
+                  summary: Invalid request data
+                  value: *a1
+                serverError:
+                  summary: Caught exception with APP_DEBUG=false
+                  value:
+                    status: false
+                    message: Server error
 
     delete:
       summary: Delete chat
@@ -491,6 +538,14 @@ paths:
         background jobs (socket notifications + DB drop), so the chat may
         disappear shortly after the response.
       responses:
+        "423":
+          $ref: "#/components/responses/StorageLocked"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           description: Chat deletion dispatched
           content:
@@ -504,16 +559,17 @@ paths:
                     type: boolean
         '404':
           $ref: '#/components/responses/NotFound'
-        '422':
-          description: Deletion failed.
+        "422":
+          description: The operation failed inside a caught exception. Production masks the
+            exception detail as Server error; APP_DEBUG=true exposes the original message.
           content:
             application/json:
               schema:
+                allOf:
+                  - $ref: "#/components/schemas/StatusError"
                 example:
                   status: false
-                  message: Unable to delete the chat because storage is unavailable.
-                allOf:
-                  - $ref: '#/components/schemas/StatusError'
+                  message: Server error
 
   /chats/{chat_id}/participants:
     parameters:
@@ -527,6 +583,14 @@ paths:
         - $ref: '#/components/parameters/limitParam'
         - $ref: '#/components/parameters/pageParam'
       responses:
+        "422":
+          $ref: "#/components/responses/InvalidPagination"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           description: List of participants
           content:
@@ -599,6 +663,12 @@ paths:
                   items:
                     $ref: '#/components/schemas/ParticipantInput'
       responses:
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           description: Participants added (users are upserted by external id)
           content:
@@ -612,18 +682,22 @@ paths:
                     type: boolean
         '404':
           $ref: '#/components/responses/NotFound'
-        '422':
-          description: Validation failed.
+        "422":
+          description: Request validation failed. Examples use English validation messages.
           content:
             application/json:
               schema:
-                example:
+                allOf:
+                  - $ref: "#/components/schemas/ValidationError"
+                example: &a1
                   message: The participants.0.id field is required.
                   errors:
                     participants.0.id:
                       - The participants.0.id field is required.
-                allOf:
-                  - $ref: '#/components/schemas/ValidationError'
+              examples:
+                validation:
+                  summary: Invalid request data
+                  value: *a1
 
   /chats/{chat_id}/participants/{user_id}/rights:
     parameters:
@@ -671,6 +745,12 @@ paths:
               minProperties: 1
               description: At least one participant right must be provided.
       responses:
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           description: >-
             Rights updated. `rights` (the full resulting override map) is
@@ -702,24 +782,30 @@ paths:
                     allOf:
                       - $ref: '#/components/schemas/ParticipantRights'
                     description: Resulting per-chat overrides; `{}` when none. Same shape as GET.
-        '404':
+        "404":
+          $ref: "#/components/responses/ParticipantNotFound"
+        "422":
+          description: Request validation failed. Examples use English validation messages.
           content:
             application/json:
               schema:
-                example:
-                  status: false
-                  message: User not found in chat
-          description: User not found in chat
-        '422':
-          content:
-            application/json:
-              schema:
-                example:
+                anyOf:
+                  - $ref: "#/components/schemas/ValidationError"
+                  - $ref: "#/components/schemas/StatusError"
+                example: &a1
                   message: At least one participant right must be provided.
                   errors:
                     rights:
                       - At least one participant right must be provided.
-          description: Validation failed (e.g. no rights provided)
+              examples:
+                validation:
+                  summary: Invalid request data
+                  value: *a1
+                serverError:
+                  summary: Caught exception with APP_DEBUG=false
+                  value:
+                    status: false
+                    message: Server error
     get:
       summary: Get participant's per-chat rights
       operationId: chat.getParticipantRights
@@ -730,6 +816,12 @@ paths:
         PUT). Absent keys mean they fall back to their signed-link right; an
         empty object means no overrides are set.
       responses:
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           description: Participant rights
           content:
@@ -750,14 +842,8 @@ paths:
                     allOf:
                       - $ref: '#/components/schemas/ParticipantRights'
                     description: Per-chat right overrides (empty when none set).
-        '404':
-          content:
-            application/json:
-              schema:
-                example:
-                  status: false
-                  message: User not found in chat
-          description: User not found in chat
+        "404":
+          $ref: "#/components/responses/ParticipantNotFound"
     delete:
       summary: Clear all participant rights for this chat
       operationId: chat.deleteParticipantRights
@@ -768,6 +854,12 @@ paths:
         whole rights key), so they fall back entirely to their signed-link
         rights. Propagates live over the socket.
       responses:
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           description: Participant rights cleared
           content:
@@ -779,24 +871,19 @@ paths:
                 properties:
                   status:
                     type: boolean
-        '404':
+        "404":
+          $ref: "#/components/responses/ParticipantNotFound"
+        "422":
+          description: The operation failed inside a caught exception. Production masks the
+            exception detail as Server error; APP_DEBUG=true exposes the original message.
           content:
             application/json:
               schema:
-                example:
-                  status: false
-                  message: User not found in chat
-          description: User not found in chat
-        '422':
-          description: Clearing the overrides failed.
-          content:
-            application/json:
-              schema:
-                example:
-                  status: false
-                  message: Unable to clear participant rights because storage is unavailable.
                 allOf:
-                  - $ref: '#/components/schemas/StatusError'
+                  - $ref: "#/components/schemas/StatusError"
+                example:
+                  status: false
+                  message: Server error
 
   /chats/{chat_id}/participants/{user_id}:
     parameters:
@@ -814,6 +901,12 @@ paths:
       tags:
         - Chat Participants
       responses:
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           description: >-
             Idempotent: removing someone who is not in the chat answers 200 as
@@ -849,23 +942,19 @@ paths:
                     description: >-
                       `true` when this call took the participant out of the chat,
                       `false` when they were not a member to begin with.
-        '404':
+        "404":
+          $ref: "#/components/responses/ChatOrUserNotFound"
+        "422":
+          description: The operation failed inside a caught exception. Production masks the
+            exception detail as Server error; APP_DEBUG=true exposes the original message.
           content:
             application/json:
               schema:
-                example:
-                  message: Not Found
-          description: The chat or user id in the URL didn't resolve.
-        '422':
-          description: Removal failed.
-          content:
-            application/json:
-              schema:
+                allOf:
+                  - $ref: "#/components/schemas/StatusError"
                 example:
                   status: false
-                  message: Unable to remove the participant because storage is unavailable.
-                allOf:
-                  - $ref: '#/components/schemas/StatusError'
+                  message: Server error
 
   /chats/{chat_id}/messages:
     parameters:
@@ -943,6 +1032,14 @@ paths:
                 - type: number
                 - type: boolean
       responses:
+        "422":
+          $ref: "#/components/responses/InvalidPagination"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           description: List of messages
           content:
@@ -1211,6 +1308,12 @@ paths:
                     (`rights.send_messages` is `false`) — no 403. Does not
                     change the stored rights.
       responses:
+        "423":
+          $ref: "#/components/responses/StorageLocked"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           description: Messages sent
           content:
@@ -1228,23 +1331,31 @@ paths:
                     type: array
                     items:
                       type: string
-        '403':
-          description: >-
-            The sending `user` is muted in this chat (`rights.send_messages` is
-            `false`) and cannot post — same policy the socket enforces. Pass
-            `force: true` to post anyway.
+        "403":
+          description: "Tenant resolution rejected the credentials, or the sender is muted.
+            Muted-sender errors include status: false; pass force: true only to override muting."
           content:
             application/json:
               schema:
-                example:
-                  status: false
-                  message: User is muted in this chat
                 type: object
                 properties:
                   status:
                     type: boolean
                   message:
                     type: string
+                example:
+                  status: false
+                  message: User is muted in this chat
+              examples:
+                muted:
+                  summary: The sending participant is muted
+                  value:
+                    status: false
+                    message: User is muted in this chat
+                tenantRejected:
+                  summary: Tenant resolution rejected the credentials
+                  value:
+                    message: Unauthorized
         '404':
           description: >-
             Chat not found and `chat.create` was not requested. NOTE: this
@@ -1263,21 +1374,35 @@ paths:
                   error:
                     type: string
                     example: Can't find chat resource
-        '422':
-          description: >-
-            Validation failed, chat processing failed, or storing the
-            messages failed.
+        "422":
+          description: Request validation failed. Examples use English validation messages.
           content:
             application/json:
               schema:
-                example:
-                  message: The messages.0.text field is required when messages.0.voice_url / messages.0.attachment_id is not present.
+                anyOf:
+                  - $ref: "#/components/schemas/ValidationError"
+                  - $ref: "#/components/schemas/StatusError"
+                example: &a1
+                  message: The messages.0.text field is required when none of messages.0.voice_url /
+                    messages.0.attachment_id are present.
                   errors:
                     messages.0.text:
-                      - The messages.0.text field is required when messages.0.voice_url / messages.0.attachment_id is not present.
-                oneOf:
-                  - $ref: '#/components/schemas/ValidationError'
-                  - $ref: '#/components/schemas/StatusError'
+                      - The messages.0.text field is required when none of messages.0.voice_url /
+                        messages.0.attachment_id are present.
+              examples:
+                validation:
+                  summary: Invalid request data
+                  value: *a1
+                serverError:
+                  summary: Caught exception with APP_DEBUG=false
+                  value:
+                    status: false
+                    message: Server error
+                unknownAttachment:
+                  summary: Attachment ID was not found
+                  value:
+                    status: false
+                    message: "Unknown attachment_id: 6905d6200000000000000003"
 
   /chats/{chat_id}/messages/{message}:
     parameters:
@@ -1353,6 +1478,14 @@ paths:
                     `replace` overwrites it. When the message has no `extra`
                     yet, replace semantics apply regardless.
       responses:
+        "423":
+          $ref: "#/components/responses/StorageLocked"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           description: >-
             Message updated. `message` is included only when the client asks for
@@ -1399,20 +1532,24 @@ paths:
                     type: boolean
                   message:
                     $ref: '#/components/schemas/MessageResource'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          description: Validation failed.
+        "404":
+          $ref: "#/components/responses/ChatOrMessageNotFound"
+        "422":
+          description: Request validation failed. Examples use English validation messages.
           content:
             application/json:
               schema:
-                example:
-                  message: The message.text field must not be greater than 4096 characters.
+                allOf:
+                  - $ref: "#/components/schemas/ValidationError"
+                example: &a1
+                  message: The message.text may not be greater than 4096 characters.
                   errors:
                     message.text:
-                      - The message.text field must not be greater than 4096 characters.
-                allOf:
-                  - $ref: '#/components/schemas/ValidationError'
+                      - The message.text may not be greater than 4096 characters.
+              examples:
+                validation:
+                  summary: Invalid request data
+                  value: *a1
 
   /chats/{chat_id}/typing/{user_id}:
     parameters:
@@ -1445,6 +1582,12 @@ paths:
             minimum: 1
             maximum: 60
       responses:
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           description: Typing indicator sent
           content:
@@ -1456,8 +1599,8 @@ paths:
                 properties:
                   status:
                     type: boolean
-        '404':
-          $ref: '#/components/responses/NotFound'
+        "404":
+          $ref: "#/components/responses/ChatOrUserNotFound"
 
   /chats/{chat_id}/webhook:
     parameters:
@@ -1487,6 +1630,12 @@ paths:
                   type: string
                   format: uri
       responses:
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/RequestForbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           description: >-
             Always HTTP 200. `status: true` — settings were written;
@@ -1516,18 +1665,22 @@ paths:
                     description: Present only when the update threw an error.
         '404':
           $ref: '#/components/responses/NotFound'
-        '422':
-          description: Validation failed.
+        "422":
+          description: Request validation failed. Examples use English validation messages.
           content:
             application/json:
               schema:
-                example:
-                  message: The url field must be a valid URL.
+                allOf:
+                  - $ref: "#/components/schemas/ValidationError"
+                example: &a1
+                  message: The url format is invalid.
                   errors:
                     url:
-                      - The url field must be a valid URL.
-                allOf:
-                  - $ref: '#/components/schemas/ValidationError'
+                      - The url format is invalid.
+              examples:
+                validation:
+                  summary: Invalid request data
+                  value: *a1
 
   /chats/{chat_id}/s3-credentials:
     parameters:
@@ -1579,6 +1732,12 @@ paths:
                   type: string
                   format: uri
       responses:
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           description: >-
             S3 credentials stored. `modified: false` means the same
@@ -1597,18 +1756,22 @@ paths:
                     type: boolean
         '404':
           $ref: '#/components/responses/NotFound'
-        '422':
-          description: Validation failed.
+        "422":
+          description: Request validation failed. Examples use English validation messages.
           content:
             application/json:
               schema:
-                example:
+                allOf:
+                  - $ref: "#/components/schemas/ValidationError"
+                example: &a1
                   message: The bucket field is required.
                   errors:
                     bucket:
                       - The bucket field is required.
-                allOf:
-                  - $ref: '#/components/schemas/ValidationError'
+              examples:
+                validation:
+                  summary: Invalid request data
+                  value: *a1
 
   /resources/upload-url:
     post:
@@ -1676,6 +1839,12 @@ paths:
                     bucket is used, and sending such a file into a chat that
                     keeps its files elsewhere is rejected (422).
       responses:
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           description: Upload URL issued.
           content:
@@ -1745,18 +1914,32 @@ paths:
                   message: Chat not found
                 allOf:
                   - $ref: '#/components/schemas/StatusError'
-        '422':
-          description: >-
-            Unsupported type or mime, declared size over the limit, or no S3
-            credentials configured for the tenant or the chat.
+        "422":
+          description: Request validation failed, or storage/size checks rejected the upload.
+            Missing S3 credentials are a controller error; an unsupported MIME type is a
+            validation error.
           content:
             application/json:
               schema:
+                anyOf:
+                  - $ref: "#/components/schemas/ValidationError"
+                  - $ref: "#/components/schemas/StatusError"
                 example:
                   status: false
                   message: No S3 credentials found
-                allOf:
-                  - $ref: '#/components/schemas/StatusError'
+              examples:
+                noStorage:
+                  summary: No tenant or chat storage is configured
+                  value:
+                    status: false
+                    message: No S3 credentials found
+                invalidMime:
+                  summary: Unsupported MIME type for voice
+                  value:
+                    message: The mime is not a supported format for a voice resource.
+                    errors:
+                      mime:
+                        - The mime is not a supported format for a voice resource.
 
   /resources/{resource_id}/verify:
     parameters:
@@ -1784,6 +1967,12 @@ paths:
       tags:
         - Resources
       responses:
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '202':
           description: Accepted — verification started.
           headers:
@@ -1871,6 +2060,12 @@ paths:
       tags:
         - Resources
       responses:
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           description: Current status.
           headers:
@@ -1990,6 +2185,28 @@ paths:
                       additionalProperties:
                         type: string
       responses:
+        "422":
+          description: Request validation failed. Examples use English validation messages.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ValidationError"
+                example: &a1
+                  message: The user.name field is required.
+                  errors:
+                    user.name:
+                      - The user.name field is required.
+              examples:
+                validation:
+                  summary: Invalid request data
+                  value: *a1
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '201':
           description: >-
             User created. `user` is returned only with
@@ -2054,6 +2271,14 @@ paths:
       tags:
         - Users
       responses:
+        "404":
+          $ref: "#/components/responses/UserNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           description: User details
           content:
@@ -2125,6 +2350,36 @@ paths:
                       additionalProperties:
                         type: string
       responses:
+        "422":
+          description: Request validation failed. Examples use English validation messages.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: "#/components/schemas/ValidationError"
+                  - $ref: "#/components/schemas/StatusError"
+                example: &a1
+                  message: The user.email must be a valid email address.
+                  errors:
+                    user.email:
+                      - The user.email must be a valid email address.
+              examples:
+                validation:
+                  summary: Invalid request data
+                  value: *a1
+                serverError:
+                  summary: Caught exception with APP_DEBUG=false
+                  value:
+                    status: false
+                    message: Server error
+        "404":
+          $ref: "#/components/responses/UserNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           description: >-
             User updated. `user` is returned only with
@@ -2172,6 +2427,25 @@ paths:
       tags:
         - Users
       responses:
+        "422":
+          description: The operation failed inside a caught exception. Production masks the
+            exception detail as Server error; APP_DEBUG=true exposes the original message.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/StatusError"
+                example:
+                  status: false
+                  message: Server error
+        "404":
+          $ref: "#/components/responses/UserNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           content:
             application/json:
@@ -2264,6 +2538,16 @@ paths:
             default: 0
         - $ref: '#/components/parameters/withOwnerParam'
       responses:
+        "422":
+          $ref: "#/components/responses/InvalidPagination"
+        "404":
+          $ref: "#/components/responses/UserNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           description: List of chats
           content:
@@ -2344,6 +2628,46 @@ paths:
                   type: string
                   maxLength: 255
       responses:
+        "422":
+          description: Request validation failed. Examples use English validation messages.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: "#/components/schemas/ValidationError"
+                  - $ref: "#/components/schemas/StatusError"
+                example: &a1
+                  message: The token field is required.
+                  errors:
+                    token:
+                      - The token field is required.
+              examples:
+                validation:
+                  summary: Invalid request data
+                  value: *a1
+                serverError:
+                  summary: Caught exception with APP_DEBUG=false
+                  value:
+                    status: false
+                    message: Server error
+                otherDevice:
+                  summary: Token already belongs to another device
+                  value:
+                    status: false
+                    message: Token already used by another device
+                otherUser:
+                  summary: Token already belongs to another user
+                  value:
+                    status: false
+                    message: Token already used by another user
+        "404":
+          $ref: "#/components/responses/UserNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           content:
             application/json:
@@ -2400,6 +2724,28 @@ paths:
                   type: string
                   format: uri
       responses:
+        "422":
+          description: Request validation failed. Examples use English validation messages.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ValidationError"
+                example: &a1
+                  message: The bucket field is required.
+                  errors:
+                    bucket:
+                      - The bucket field is required.
+              examples:
+                validation:
+                  summary: Invalid request data
+                  value: *a1
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           description: S3 credentials updated
           content:
@@ -2437,6 +2783,28 @@ paths:
                   type: string
                   format: uri
       responses:
+        "422":
+          description: Request validation failed. Examples use English validation messages.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ValidationError"
+                example: &a1
+                  message: The url format is invalid.
+                  errors:
+                    url:
+                      - The url format is invalid.
+              examples:
+                validation:
+                  summary: Invalid request data
+                  value: *a1
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/RequestForbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           content:
             application/json:
@@ -2495,6 +2863,28 @@ paths:
                   type: string
                   maxLength: 255
       responses:
+        "422":
+          description: Request validation failed. Examples use English validation messages.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ValidationError"
+                example: &a1
+                  message: The api key field is required.
+                  errors:
+                    api_key:
+                      - The api key field is required.
+              examples:
+                validation:
+                  summary: Invalid request data
+                  value: *a1
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/RequestForbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           content:
             application/json:
@@ -2578,6 +2968,28 @@ paths:
                   type: string
                   maxLength: 255
       responses:
+        "422":
+          description: Request validation failed. Examples use English validation messages.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ValidationError"
+                example: &a1
+                  message: The project id field is required.
+                  errors:
+                    project_id:
+                      - The project id field is required.
+              examples:
+                validation:
+                  summary: Invalid request data
+                  value: *a1
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/RequestForbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           content:
             application/json:
@@ -2613,6 +3025,28 @@ paths:
                   type: string
                   maxLength: 255
       responses:
+        "422":
+          description: Request validation failed. Examples use English validation messages.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ValidationError"
+                example: &a1
+                  message: The public key field is required.
+                  errors:
+                    public_key:
+                      - The public key field is required.
+              examples:
+                validation:
+                  summary: Invalid request data
+                  value: *a1
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/RequestForbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           content:
             application/json:
@@ -2649,6 +3083,28 @@ paths:
                 disabled:
                   type: boolean
       responses:
+        "422":
+          description: Request validation failed. Examples use English validation messages.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ValidationError"
+                example: &a1
+                  message: The icon format is invalid.
+                  errors:
+                    icon:
+                      - The icon format is invalid.
+              examples:
+                validation:
+                  summary: Invalid request data
+                  value: *a1
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/RequestForbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           content:
             application/json:
@@ -2693,6 +3149,28 @@ paths:
                     Group size up to which participants are always embedded.
                     Defaults to 100 when unset.
       responses:
+        "422":
+          description: Request validation failed. Examples use English validation messages.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ValidationError"
+                example: &a1
+                  message: The group threshold must be at least 1.
+                  errors:
+                    group_threshold:
+                      - The group threshold must be at least 1.
+              examples:
+                validation:
+                  summary: Invalid request data
+                  value: *a1
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/RequestForbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           description: Participant-listing settings updated
           content:
@@ -2714,6 +3192,12 @@ paths:
       parameters:
         - $ref: '#/components/parameters/syncParam'
       responses:
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "403":
+          $ref: "#/components/responses/RequestForbidden"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         '200':
           description: >-
             Data cleared synchronously. Returned only when `sync=true` — the job
@@ -3595,19 +4079,179 @@ components:
               type: string
 
   responses:
-    NotFound:
-      description: >-
-        A URL-bound resource (chat / user / message) was not found. Standard
-        Laravel 404 body.
+    RequestForbidden:
+      description: Tenant resolution or the request authorization check rejected the credentials.
       content:
         application/json:
           schema:
-            example:
-              message: Not Found
             type: object
             properties:
               message:
                 type: string
+            example:
+              message: Unauthorized
+          examples:
+            tenantRejected:
+              summary: Tenant resolution rejected the credentials
+              value:
+                message: Unauthorized
+            requestRejected:
+              summary: The request authorization check failed
+              value:
+                message: This action is unauthorized.
+    NotFound:
+      description: "The chat in the URL was not found during route-model binding. JSON response
+        with Accept: application/json and APP_DEBUG=false."
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+            example: &a1
+              message: No query results for model [App\Models\Chat].
+    UserNotFound:
+      description: The user in the URL was not found during route-model binding. The external
+        user ID is included in the message.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+            example:
+              message: No query results for model [App\Models\User] agent-7
+    ChatOrUserNotFound:
+      description: The chat or user in the URL was not found during route-model binding.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+            example: *a1
+          examples:
+            missingChat:
+              summary: Unknown chat ID
+              value: *a1
+            missingUser:
+              summary: Unknown user ID in a chat route
+              value: &a2
+                message: No query results for model [App\Models\User].
+    ChatOrMessageNotFound:
+      description: The chat or message in the URL was not found. Message lookup is scoped to this chat.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+            example: *a1
+          examples:
+            missingChat:
+              summary: Unknown chat ID
+              value: *a1
+            missingMessage:
+              summary: Message not found in this chat
+              value:
+                message: No query results for model [App\Models\Message].
+    ParticipantNotFound:
+      description: Route binding failed, or the resolved user is not a participant. The
+        controller response includes status; binding errors do not.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              status:
+                type: boolean
+              message:
+                type: string
+            example:
+              status: false
+              message: User not found in chat
+          examples:
+            missingChat:
+              summary: Unknown chat ID
+              value: *a1
+            missingUser:
+              summary: Unknown user ID
+              value: *a2
+            notInChat:
+              summary: The user exists but is not a participant
+              value:
+                status: false
+                message: User not found in chat
+    Unauthenticated:
+      description: API authentication failed before tenant resolution.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+            example:
+              message: Unauthenticated.
+    Forbidden:
+      description: Tenant resolution rejected the authenticated credentials.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+            example:
+              message: Unauthorized
+    InternalServerError:
+      description: "An uncaught exception with APP_DEBUG=false. Caught controller exceptions may
+        instead return HTTP 422 and status: false."
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+            example:
+              message: Server Error
+    StorageLocked:
+      description: Message writes are temporarily locked during chat storage migration. Retry
+        after the lock is released.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              status:
+                type: boolean
+              message:
+                type: string
+              code:
+                type: string
+                enum:
+                  - chat_storage_locked
+            example:
+              status: false
+              message: Chat messages are temporarily locked. Please retry shortly.
+              code: chat_storage_locked
+    InvalidPagination:
+      description: A pagination parameter failed validation; this example uses limit=0.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/ValidationError"
+            example:
+              message: The limit must be at least 1.
+              errors:
+                limit:
+                  - The limit must be at least 1.
 
   headers:
     PreferenceApplied:
