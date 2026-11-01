@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: GetChat API
   version: 1.0.0
-  description: API documentation for GetChat application
+  description: The GetChat REST API manages chats, participants, messages, users and tenant settings.
 
 servers:
   - url: https://api.getchat.io/api/v1
@@ -37,9 +37,9 @@ paths:
         - name: created_from
           in: query
           description: >-
-            Chats created at or after this date-time. Strict format
-            `Y-m-d\TH:i:s` (e.g. `2026-07-16T12:00:00`) — no timezone, no
-            milliseconds; anything else is rejected (422).
+            Return chats created at or after this date and time. Use `Y-m-d\TH:i:s`, for example
+            `2026-07-16T12:00:00`, without a time zone or milliseconds. Other formats return HTTP
+            422.
           required: false
           schema:
             type: string
@@ -48,10 +48,9 @@ paths:
         - name: created_to
           in: query
           description: >-
-            Chats created before this date-time (same strict format). Must be
-            >= `created_from` when both are sent — but the handler applies
-            only ONE of the two: when `created_from` is present, `created_to`
-            is ignored.
+            Return chats created before this date and time, using the same format as `created_from`.
+            When you send both fields, `created_to` must be at or after `created_from`, but the API
+            applies only `created_from` and ignores `created_to`.
           required: false
           schema:
             type: string
@@ -60,9 +59,9 @@ paths:
         - name: last_message_from
           in: query
           description: >-
-            Chats whose last message is at or after this date-time (same
-            strict format). Must be >= `created_from` when both are sent.
-            Combines with `last_message_to`.
+            Return chats whose last message is at or after this date and time, using the same format
+            as `created_from`. If you also send `created_from`, this value must be at or after it.
+            You can combine this filter with `last_message_to`.
           required: false
           schema:
             type: string
@@ -71,9 +70,9 @@ paths:
         - name: last_message_to
           in: query
           description: >-
-            Chats whose last message is before this date-time (same strict
-            format). Must be >= `last_message_from` and >= `created_from`
-            when those are sent.
+            Return chats whose last message is before this date and time, using the same format as
+            `created_from`. This value must be at or after `last_message_from` and `created_from` if
+            you send them.
           required: false
           schema:
             type: string
@@ -82,12 +81,10 @@ paths:
         - name: metadata
           in: query
           description: >-
-            Filter by metadata key-value pairs, e.g. `metadata[plan]=pro`.
-            Values must be strings (max 255; arrays are rejected). Special
-            values: `null` matches chats where the key is missing/empty;
-            `1`/`true`/`on`/`yes` and `0`/`false`/`off`/`no` match stored
-            boolean `true`/`false`; anything else is compared as an exact
-            string.
+            Filter by metadata, for example `metadata[plan]=pro`. Each value must be a string of at
+            most 255 characters; arrays are rejected. `null` matches a missing or empty key. `1`,
+            `true`, `on` and `yes` match stored boolean `true`; `0`, `false`, `off` and `no` match
+            stored boolean `false`. Other values match the exact string.
           required: false
           style: deepObject
           schema:
@@ -101,11 +98,9 @@ paths:
           in: query
           deprecated: true
           description: >-
-            DEPRECATED — use `with_owner`, which embeds the owner inside each
-            chat. Legacy flag that adds the top-level `users` map (keyed by
-            internal id). Still honored by the backend, so it stays here for
-            existing integrations, but new code should use `with_owner`.
-            `1` = yes, `0` = no (integer wire value).
+            Deprecated. Use `with_owner` to include the owner inside each chat. This older flag adds
+            a top-level `users` map keyed by internal user ID. It remains supported for existing
+            integrations. Send integer `1` to include owners or `0` to omit them.
           required: false
           schema:
             example: 0
@@ -163,28 +158,22 @@ paths:
                     type: boolean
                   chats:
                     type: object
-                    description: >-
-                      Map keyed by external chat id. NOTE: serialized as an
-                      empty JSON array `[]` (not `{}`) when there are no
-                      chats.
+                    description: Chats keyed by external chat ID. An empty result is `[]`.
                     additionalProperties:
                       $ref: '#/components/schemas/ChatResource'
                   chats_sort:
                     type: array
-                    description: External chat ids in `created_at asc` order.
+                    description: External chat IDs ordered by `created_at`, oldest first.
                     items:
                       type: string
                   users:
                     type: object
                     deprecated: true
                     description: >-
-                      DEPRECATED — use `with_owner`, which embeds the owner as
-                      `owner` inside each chat. Legacy top-level map of chat
-                      owners, returned only to clients still sending the
-                      `with_owners=1` flag; that flag is no longer part of this
-                      spec and will be removed. NOTE: keyed by the INTERNAL user
-                      id (Mongo ObjectId), which does not match the external
-                      `owner_id` inside the chats.
+                      Deprecated. Use `with_owner` to include the owner inside each chat. This
+                      top-level map contains chat owners only when you send `with_owners=1`. Its
+                      keys are internal user IDs (MongoDB ObjectIds), which differ from the external
+                      `owner_id` in each chat.
                     additionalProperties:
                       $ref: '#/components/schemas/UserResource'
                   meta:
@@ -238,26 +227,24 @@ paths:
                     id:
                       type: string
                       description: >-
-                        Unique external chat identifier. NOTE: on create only
-                        `required` is enforced — no string/length validation.
+                        Unique external chat ID. On creation, the API checks only that you provide a
+                        value; it does not check its type or length.
                     title:
                       type: string
-                      description: >-
-                        Chat title. Values longer than 255 chars are silently
-                        truncated with an ellipsis, not rejected.
+                      description: Chat title. The API shortens values longer than 255 characters
+                        and adds an ellipsis.
                       maxLength: 255
                     type:
                       type: string
                       description: >-
-                        Chat type. Optional for now (legacy integrations;
-                        planned to become required). When `private`,
-                        `participants` is required with at most 2 items.
+                        Chat type. Optional for compatibility with older integrations. A `private`
+                        chat requires `participants` with at most two items.
                       enum: [private, group, supergroup, channel]
                     metadata:
                       type: object
                       description: >-
-                        Custom metadata. Scalar values only; nested objects
-                        are flattened into dot-notation keys.
+                        Custom metadata. Values must be strings, numbers or booleans. The API
+                        converts nested objects to keys separated by dots.
                       maxProperties: 100
                       additionalProperties:
                         oneOf:
@@ -270,9 +257,9 @@ paths:
                   type: array
                   maxItems: 10
                   description: >-
-                    Added together with the owner (an entry with the owner's
-                    id is skipped). Required with at most 2 items when
-                    `chat.type` is `private`; otherwise optional, up to 10.
+                    Participants to add with the owner. The API skips an entry with the owner's ID.
+                    A `private` chat requires this field with at most two items. Other chat types
+                    allow up to ten items and do not require the field.
                   items:
                     $ref: '#/components/schemas/ParticipantInput'
       responses:
@@ -284,9 +271,8 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         '201':
           description: >-
-            Chat created. `chat` is returned only with
-            `Prefer: return=representation`; add `with_participants=true` for
-            `participants` (the owner is included as the first participant).
+            Chat created. To include `chat` in the response, send `Prefer: return=representation`.
+            Also send `with_participants=true` to include `participants`, with the owner first.
           headers:
             Preference-Applied:
               $ref: '#/components/headers/PreferenceApplied'
@@ -294,7 +280,7 @@ paths:
             application/json:
               examples:
                 minimal:
-                  summary: Default response without an entity
+                  summary: Default response without the resource
                   value:
                     status: true
                 representation:
@@ -352,7 +338,7 @@ paths:
                   summary: Invalid request data
                   value: *a1
                 serverError:
-                  summary: Caught exception with APP_DEBUG=false
+                  summary: Handled server error with debug mode disabled
                   value:
                     status: false
                     message: Server error
@@ -444,14 +430,12 @@ paths:
                     title:
                       type: string
                       maxLength: 255
-                      description: >-
-                        Values longer than 255 chars are silently truncated
-                        with an ellipsis, not rejected.
+                      description: The API shortens values longer than 255 characters and adds an ellipsis.
                     metadata:
                       type: object
                       description: >-
-                        Scalar or null values; nested objects are flattened
-                        into dot-notation keys.
+                        Values can be strings, numbers, booleans or null. The API converts nested
+                        objects to keys separated by dots.
                       additionalProperties:
                         oneOf:
                           - type: string
@@ -476,7 +460,7 @@ paths:
             application/json:
               examples:
                 minimal:
-                  summary: Default response without an entity
+                  summary: Default response without the resource
                   value:
                     status: true
                 representation:
@@ -523,7 +507,7 @@ paths:
                   summary: Invalid request data
                   value: *a1
                 serverError:
-                  summary: Caught exception with APP_DEBUG=false
+                  summary: Handled server error with debug mode disabled
                   value:
                     status: false
                     message: Server error
@@ -534,9 +518,8 @@ paths:
       tags:
         - Chats
       description: >-
-        Removes every participant and dispatches the actual deletion as
-        background jobs (socket notifications + DB drop), so the chat may
-        disappear shortly after the response.
+        Remove every participant and queue background jobs to notify clients and delete the chat
+        data. The chat may remain visible briefly after the response.
       responses:
         "423":
           $ref: "#/components/responses/StorageLocked"
@@ -547,7 +530,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         '200':
-          description: Chat deletion dispatched
+          description: Chat deletion queued
           content:
             application/json:
               schema:
@@ -560,8 +543,9 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         "422":
-          description: The operation failed inside a caught exception. Production masks the
-            exception detail as Server error; APP_DEBUG=true exposes the original message.
+          description: >-
+            The endpoint handled an internal error. With `APP_DEBUG=false`, the message is `Server
+            error`. With `APP_DEBUG=true`, the response includes the original error message.
           content:
             application/json:
               schema:
@@ -670,7 +654,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         '200':
-          description: Participants added (users are upserted by external id)
+          description: Participants added. The API creates or updates users by external ID.
           content:
             application/json:
               schema:
@@ -717,21 +701,10 @@ paths:
       parameters:
         - $ref: '#/components/parameters/preferReturnParam'
         - $ref: '#/components/parameters/resultParam'
-      description: >-
-        Override this participant's rights for this chat only. Every right is
-        optional; a value present sets the override, **fully replacing** the
-        value from the participant's signed link (a chat override can both grant
-        and revoke). An explicit `null` clears the override — the participant
-        falls back to their link value. At least one right must be provided (an
-        empty request is rejected). Changes propagate live over the socket.
+      description: |-
+        Set rights for this participant in this chat. Each value replaces the corresponding right from the participant's signed link and can grant or revoke permission. Set a right to `null` to use the signed-link value again. Provide at least one right; an empty request is rejected. Changes reach open chats immediately over the socket.
 
-
-        Notable rights: `send_messages` — `false` mutes the participant (composer
-        hidden client-side, socket and API reject sends, editing/restoring
-        messages are blocked; deleting own messages stays allowed).
-        `can_press_buttons` — `false` blocks pressing inline message buttons.
-        `pin_messages` — `none` | `for_me` | `for_everyone` (`for_me` currently
-        behaves like `for_everyone`; pins are chat-global).
+        Setting `send_messages` to `false` hides the message input and blocks sending, editing and restoring messages through the API and socket. The participant can still delete their own messages. Setting `can_press_buttons` to `false` blocks inline button presses. `pin_messages` accepts `none`, `for_me` or `for_everyone`; currently, both `for_me` and `for_everyone` pin messages for the whole chat.
       requestBody:
         required: true
         content:
@@ -753,8 +726,8 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         '200':
           description: >-
-            Rights updated. `rights` (the full resulting override map) is
-            returned only with `Prefer: return=representation`.
+            Rights updated. Send `Prefer: return=representation` to include the full set of
+            overrides in `rights`.
           headers:
             Preference-Applied:
               $ref: '#/components/headers/PreferenceApplied'
@@ -762,7 +735,7 @@ paths:
             application/json:
               examples:
                 minimal:
-                  summary: Default response without an entity
+                  summary: Default response without the resource
                   value:
                     status: true
                 representation:
@@ -781,7 +754,8 @@ paths:
                   rights:
                     allOf:
                       - $ref: '#/components/schemas/ParticipantRights'
-                    description: Resulting per-chat overrides; `{}` when none. Same shape as GET.
+                    description: Rights set for this participant in this chat, in the same format as
+                      GET. An empty set is `{}`.
         "404":
           $ref: "#/components/responses/ParticipantNotFound"
         "422":
@@ -802,7 +776,7 @@ paths:
                   summary: Invalid request data
                   value: *a1
                 serverError:
-                  summary: Caught exception with APP_DEBUG=false
+                  summary: Handled server error with debug mode disabled
                   value:
                     status: false
                     message: Server error
@@ -812,9 +786,8 @@ paths:
       tags:
         - Chat Participants
       description: >-
-        Returns this participant's per-chat right overrides (the values set via
-        PUT). Absent keys mean they fall back to their signed-link right; an
-        empty object means no overrides are set.
+        Return the rights set through PUT for this participant in this chat. A missing key uses the
+        signed-link value. An empty object means no overrides are set.
       responses:
         "500":
           $ref: "#/components/responses/InternalServerError"
@@ -841,7 +814,7 @@ paths:
                   rights:
                     allOf:
                       - $ref: '#/components/schemas/ParticipantRights'
-                    description: Per-chat right overrides (empty when none set).
+                    description: Rights set for this participant in this chat. Empty when no overrides are set.
         "404":
           $ref: "#/components/responses/ParticipantNotFound"
     delete:
@@ -850,9 +823,8 @@ paths:
       tags:
         - Chat Participants
       description: >-
-        Removes ALL per-chat right overrides for this participant (drops the
-        whole rights key), so they fall back entirely to their signed-link
-        rights. Propagates live over the socket.
+        Remove all rights set for this participant in this chat and use their signed-link rights
+        again. Changes reach open chats immediately over the socket.
       responses:
         "500":
           $ref: "#/components/responses/InternalServerError"
@@ -874,8 +846,9 @@ paths:
         "404":
           $ref: "#/components/responses/ParticipantNotFound"
         "422":
-          description: The operation failed inside a caught exception. Production masks the
-            exception detail as Server error; APP_DEBUG=true exposes the original message.
+          description: >-
+            The endpoint handled an internal error. With `APP_DEBUG=false`, the message is `Server
+            error`. With `APP_DEBUG=true`, the response includes the original error message.
           content:
             application/json:
               schema:
@@ -909,10 +882,9 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         '200':
           description: >-
-            Idempotent: removing someone who is not in the chat answers 200 as
-            well, since the caller ends up with what it asked for. Read `removed`
-            to tell the two apart. The realtime notification is only sent when a
-            member was actually removed.
+            Return HTTP 200 even if the user is already absent from the chat. Check `removed` to see
+            whether this request removed them. The API notifies connected clients only when it
+            removes a participant.
           content:
             application/json:
               examples:
@@ -939,14 +911,14 @@ paths:
                     type: boolean
                   removed:
                     type: boolean
-                    description: >-
-                      `true` when this call took the participant out of the chat,
-                      `false` when they were not a member to begin with.
+                    description: "`true` if this request removed the participant; `false` if the
+                      user was not a member."
         "404":
           $ref: "#/components/responses/ChatOrUserNotFound"
         "422":
-          description: The operation failed inside a caught exception. Production masks the
-            exception detail as Server error; APP_DEBUG=true exposes the original message.
+          description: >-
+            The endpoint handled an internal error. With `APP_DEBUG=false`, the message is `Server
+            error`. With `APP_DEBUG=true`, the response includes the original error message.
           content:
             application/json:
               schema:
@@ -969,7 +941,7 @@ paths:
         - $ref: '#/components/parameters/pageParam'
         - name: with_users
           in: query
-          description: Include user information (1 = yes, 0 = no — backend wants integer wire value)
+          description: Include user information. Send integer `1` to include it or `0` to omit it.
           required: false
           schema:
             example: 1
@@ -987,8 +959,8 @@ paths:
         - name: isDeleted
           in: query
           description: >-
-            Truthy (`1`/`true`/`on`/`yes`) — only deleted messages; any other
-            value — only not-deleted. Omit to get both.
+            Use `1`, `true`, `on` or `yes` to return only deleted messages. Any other value returns
+            only messages that are not deleted. Omit the parameter to return both.
           required: false
           schema:
             type: string
@@ -996,30 +968,24 @@ paths:
         - name: isEdited
           in: query
           description: >-
-            Truthy (`1`/`true`/`on`/`yes`) — only edited messages
-            (`updated_at` > `created_at`); any other value — only messages
-            never updated. Omit to get both.
+            Use `1`, `true`, `on` or `yes` to return only edited messages (`updated_at` is later
+            than `created_at`). Any other value returns only messages that have never been updated.
+            Omit the parameter to return both.
           required: false
           schema:
             type: string
             example: "0"
         - name: extra
           in: query
-          description: >-
-            Filter by `extra` fields, e.g. `extra[is_service]=1`.
+          description: |-
+            Filter by `extra` fields, for example `extra[is_service]=1`.
 
-            - `null` finds messages where the field is empty or missing.
+            - `null` matches a missing or empty field.
+            - `1`, `true`, `yes` and `on` match boolean `true`.
+            - `0`, `false`, `no` and `off` match anything other than `true`, including a missing field. For example, `extra[is_service]=0` includes messages that never had `is_service` set.
+            - Other values match exactly.
 
-            - `1`/`true`/`yes`/`on` finds messages where the field is `true`.
-
-            - `0`/`false`/`no`/`off` finds everything that is not `true` —
-              including messages without the field. So `extra[is_service]=0`
-              returns all non-service messages, even ones that never had
-              `is_service` set.
-
-            - Anything else is matched as-is.
-
-            One value per key (arrays aren't supported yet).
+            Send one value per key. Arrays are not supported.
           required: false
           style: deepObject
           schema:
@@ -1083,22 +1049,20 @@ paths:
                     type: boolean
                   messages:
                     type: object
-                    description: >-
-                      Map keyed by message id. NOTE: serialized as an empty
-                      JSON array `[]` (not `{}`) when there are no messages.
+                    description: Messages keyed by message ID. An empty result is `[]`.
                     additionalProperties:
                       $ref: '#/components/schemas/MessageResource'
                   messages_sort:
                     type: array
-                    description: Message ids in the requested `seq` order.
+                    description: Message IDs in the requested `seq` order.
                     items:
                       type: string
                   users:
                     type: object
                     description: >-
-                      Present only with `with_users=1`. NOTE: keyed by the
-                      INTERNAL user id (Mongo ObjectId) — for messages that
-                      carry an external `user_id` the key does not match it.
+                      Included only with `with_users=1`. Keys are internal user IDs (MongoDB
+                      ObjectIds), so they differ from a message's external `user_id` when it has
+                      one.
                     additionalProperties:
                       $ref: '#/components/schemas/ParticipantResource'
                   meta:
@@ -1113,14 +1077,12 @@ paths:
       operationId: chat.sendMessage
       tags:
         - Chat Messages
-      description: >-
-        Sends up to 50 messages as `user` (the sender is upserted and added to
-        the chat). If the chat id in the URL doesn't exist, pass
-        `chat.create: true` to create the chat on the fly — the id is taken
-        from the URL (`chat.id` in the body is ignored); without the flag a
-        missing chat is a 404. For an existing chat `chat.create` is ignored,
-        `chat.title`/`chat.metadata` update the chat, and `participants` are
-        neither validated nor added (use POST /chats/{chat_id}/participants).
+      description: |-
+        Send up to 50 messages as `user`. The API creates or updates the sender and adds them to the chat.
+
+        If the chat in the URL does not exist, send `chat.create: true` to create it. The API uses the ID from the URL and ignores `chat.id` in the body. Without this flag, a missing chat returns HTTP 404.
+
+        For an existing chat, the API ignores `chat.create` and updates `chat.title` and `chat.metadata` when provided. It neither checks nor adds `participants`; use `POST /chats/{chat_id}/participants` to add them.
       requestBody:
         required: true
         content:
@@ -1173,39 +1135,35 @@ paths:
                   allOf:
                     - $ref: '#/components/schemas/User'
                   description: >-
-                    The sender. `name` may be omitted only when the user
-                    already exists with a name (it is then kept); otherwise
-                    it is required.
+                    The sender. You can omit `name` only if the user already has a stored name; the
+                    API keeps that name. Otherwise, provide it.
                 chat:
                   type: object
                   description: >-
-                    When the chat is being created (`create: true`), `title`
-                    is required, `type` is validated, `owner` defaults to
-                    `user` if omitted, and `type: private` requires
-                    `participants` (max 2).
+                    When `create` is `true` and the chat does not exist, provide `title`. The API
+                    checks `type` and uses `user` as the owner if you omit `owner`. A `private` chat
+                    requires `participants` with at most two items.
                   properties:
                     create:
                       type: boolean
                       default: false
-                      description: >-
-                        Create the chat when the URL id doesn't exist. Forced
-                        to false when the chat already exists.
+                      description: Create a chat if the ID in the URL does not exist. Ignored for an
+                        existing chat.
                     type:
                       type: string
-                      description: Only honored (and validated) when creating.
+                      description: Used and checked only when creating a chat.
                       enum: [private, group, supergroup, channel]
                     title:
                       type: string
                       maxLength: 255
-                      description: >-
-                        Required when creating. Longer values are silently
-                        truncated with an ellipsis.
+                      description: Required when creating a chat. The API shortens long values and
+                        adds an ellipsis.
                     metadata:
                       type: object
                       maxProperties: 100
                       description: >-
-                        Scalar values; nested objects are flattened into
-                        dot-notation keys.
+                        Values must be strings, numbers or booleans. The API converts nested objects
+                        to keys separated by dots.
                       additionalProperties:
                         oneOf:
                           - type: string
@@ -1221,9 +1179,9 @@ paths:
                   type: array
                   maxItems: 10
                   description: >-
-                    Honored only when this request creates the chat
-                    (required, max 2, when creating a `private` chat; up to
-                    10 otherwise). Ignored for an existing chat.
+                    Used only when this request creates the chat. Required for a `private` chat,
+                    with at most two items; other types allow up to ten. Ignored for an existing
+                    chat.
                   items:
                     $ref: '#/components/schemas/ParticipantInput'
                 messages:
@@ -1242,47 +1200,28 @@ paths:
                         nullable: true
                         maxLength: 4096
                         description: >-
-                          Required unless `voice_url` or `attachment_id` is set;
-                          alongside a file it is the caption.
+                          Required unless you provide `voice_url` or `attachment_id`. With a file,
+                          this text becomes the caption.
                       voice_url:
                         type: string
                         format: uri
                         maxLength: 2048
                         deprecated: true
-                        description: >-
-                          DEPRECATED — new integrations should use the resource
-                          pipeline and `attachment_id`. Kept working for those
-                          already on it.
+                        description: |-
+                          Deprecated. For new integrations, upload and verify a resource, then send its `attachment_id`. Existing integrations can continue using this field.
 
-
-                          http(s) URL of a voice recording. The original is
-                          downloaded and attached before the message is stored;
-                          unlike the pipeline, the message is delivered right
-                          away and transcoding to ogg/opus catches up later, so
-                          a format no browser plays arrives unplayable.
+                          Provide an HTTP or HTTPS URL for a voice recording. The API downloads and attaches the original before saving the message. It delivers the message before converting the recording to Ogg/Opus, so browsers may be unable to play it until conversion finishes.
                       attachment_id:
                         type: string
                         maxLength: 64
-                        description: >-
-                          Id of an attachment produced by the resource pipeline
-                          (POST /resources/upload-url → upload → verify →
-                          `status: ready`). The file itself is not sent here; it
-                          is already verified and processed, so sending costs no
-                          storage round-trip.
+                        description: |-
+                          ID of an attachment from the resource upload process: request an upload URL, upload the file, verify it and wait for `status: ready`. The API uses the file already in storage; do not send its bytes here.
 
-
-                          Only pipeline attachments are accepted. An attachment
-                          created by the chat widget or by `voice_url` carries
-                          no verification mark and no storage location, so it is
-                          rejected (422) — as is one stored where this chat does
-                          not keep its files. Within one bucket an attachment is
-                          reusable: the same id may be sent to several chats.
-                          Mutually exclusive with `voice_url`.
+                          Only verified attachments from this process are accepted. Attachments created by the chat widget or `voice_url` lack the required verification and storage information and return HTTP 422. Attachments in a different storage bucket from the chat also return HTTP 422. You can reuse the same attachment in chats that share a bucket. Do not combine this field with `voice_url`.
                       extra:
                         type: object
                         maxProperties: 100
-                        description: >-
-                          Nested objects are flattened into dot-notation keys.
+                        description: The API converts nested objects to keys separated by dots.
                         additionalProperties:
                           oneOf:
                             - type: string
@@ -1290,9 +1229,7 @@ paths:
                             - type: boolean
                       recipient_id:
                         type: string
-                        description: >-
-                          External id of an EXISTING user; an unknown id
-                          fails validation (422).
+                        description: External ID of an existing user. An unknown ID returns HTTP 422.
                       buttons:
                         type: array
                         maxItems: 20
@@ -1304,9 +1241,8 @@ paths:
                   type: boolean
                   default: false
                   description: >-
-                    Post even when the sender is muted in this chat
-                    (`rights.send_messages` is `false`) — no 403. Does not
-                    change the stored rights.
+                    Send even if `rights.send_messages` is `false` for this sender. This bypasses
+                    the HTTP 403 response for a muted sender without changing their stored rights.
       responses:
         "423":
           $ref: "#/components/responses/StorageLocked"
@@ -1332,8 +1268,9 @@ paths:
                     items:
                       type: string
         "403":
-          description: "Tenant resolution rejected the credentials, or the sender is muted.
-            Muted-sender errors include status: false; pass force: true only to override muting."
+          description: >-
+            The API could not identify the tenant, or the sender is muted. A muted-sender response
+            includes `status: false`. Set `force: true` only to bypass muting.
           content:
             application/json:
               schema:
@@ -1353,13 +1290,13 @@ paths:
                     status: false
                     message: User is muted in this chat
                 tenantRejected:
-                  summary: Tenant resolution rejected the credentials
+                  summary: The API could not identify the tenant from the credentials
                   value:
                     message: Unauthorized
         '404':
           description: >-
-            Chat not found and `chat.create` was not requested. NOTE: this
-            body carries the text under `error`, not `message`.
+            The chat was not found and `chat.create` was not requested. This response puts the text
+            in `error` rather than `message`.
           content:
             application/json:
               schema:
@@ -1394,7 +1331,7 @@ paths:
                   summary: Invalid request data
                   value: *a1
                 serverError:
-                  summary: Caught exception with APP_DEBUG=false
+                  summary: Handled server error with debug mode disabled
                   value:
                     status: false
                     message: Server error
@@ -1423,9 +1360,9 @@ paths:
         - $ref: '#/components/parameters/preferReturnParam'
         - $ref: '#/components/parameters/resultParam'
       description: >-
-        Edits text (previous versions are kept), soft-deletes/restores, and
-        updates `extra`/`buttons`. `is_deleted: true` nulls the text; setting
-        a new `text` on a deleted message restores it.
+        Update text, delete or restore a message, or change `extra` and `buttons`. Previous text
+        versions are kept. Setting `is_deleted: true` clears the text to null; setting new `text` on
+        a deleted message restores it.
       requestBody:
         required: true
         content:
@@ -1443,9 +1380,8 @@ paths:
               properties:
                 message:
                   type: object
-                  description: >-
-                    Not validated as required, but a request without
-                    `message` crashes the handler — always send it.
+                  description: Always provide `message`. Validation does not require it, but the
+                    endpoint fails without it.
                   properties:
                     text:
                       type: string
@@ -1456,9 +1392,7 @@ paths:
                     extra:
                       type: object
                       nullable: true
-                      description: >-
-                        No size cap here (unlike send). `null` clears extra
-                        in `replace` mode.
+                      description: No size limit applies here. In `replace` mode, `null` clears `extra`.
                       additionalProperties:
                         oneOf:
                           - type: string
@@ -1474,9 +1408,9 @@ paths:
                   enum: [merge, replace]
                   default: merge
                   description: >-
-                    `merge` (default) merges keys into the existing `extra`;
-                    `replace` overwrites it. When the message has no `extra`
-                    yet, replace semantics apply regardless.
+                    `merge` (the default) adds or updates keys in the existing `extra`. `replace`
+                    replaces the whole value. If the message has no `extra`, either mode sets it to
+                    the supplied value.
       responses:
         "423":
           $ref: "#/components/responses/StorageLocked"
@@ -1488,9 +1422,8 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         '200':
           description: >-
-            Message updated. `message` is included only when the client asks for
-            the entity via `Prefer: return=representation`. (Legacy `?result=yes`
-            still works but is deprecated.)
+            Message updated. Send `Prefer: return=representation` to include `message` in the
+            response. The older `?result=yes` flag still works but is deprecated.
           headers:
             Preference-Applied:
               $ref: '#/components/headers/PreferenceApplied'
@@ -1498,7 +1431,7 @@ paths:
             application/json:
               examples:
                 minimal:
-                  summary: Default response without an entity
+                  summary: Default response without the resource
                   value:
                     status: true
                     is_updated: true
@@ -1571,11 +1504,9 @@ paths:
           in: query
           required: false
           description: >-
-            How long (in seconds) recipients should keep showing the typing
-            indicator before it auto-hides. Omit to use the client default (5s).
-            Validation is lenient: a missing, non-integer, or out-of-range value
-            is silently ignored and the client default applies (no error).
-            Accepted in the query string or the request body.
+            How long recipients should show the typing indicator, in seconds. Send the value in the
+            query string or request body. If it is missing, not an integer or outside the allowed
+            range, the API ignores it and the client uses its default of five seconds.
           schema:
             example: 5
             type: integer
@@ -1619,7 +1550,7 @@ paths:
                 disabled: false
                 url: https://support.example.com/webhooks/getchat
               type: object
-              description: At least one of `disabled` / `url` is required.
+              description: Provide at least one of `disabled` or `url`.
               anyOf:
                 - required: [disabled]
                 - required: [url]
@@ -1638,10 +1569,9 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         '200':
           description: >-
-            Always HTTP 200. `status: true` — settings were written;
-            `status: false` — either nothing changed (same values re-sent) or
-            the update failed (`message` is then present). Failures are NOT
-            signalled via the HTTP status code.
+            Always returns HTTP 200. `status: true` means the settings were saved. `status: false`
+            means the values were unchanged or the update failed. A failed update also includes
+            `message`. Check the body to detect failure.
           content:
             application/json:
               examples:
@@ -1662,7 +1592,7 @@ paths:
                     type: boolean
                   message:
                     type: string
-                    description: Present only when the update threw an error.
+                    description: Included only when the update failed with an error.
         '404':
           $ref: '#/components/responses/NotFound'
         "422":
@@ -1739,9 +1669,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         '200':
-          description: >-
-            S3 credentials stored. `modified: false` means the same
-            credentials were already set (nothing written).
+          description: "S3 credentials saved. `modified: false` means the same credentials were already set."
           content:
             application/json:
               schema:
@@ -1777,15 +1705,10 @@ paths:
     post:
       summary: Get an upload URL for a file
       operationId: resource.uploadUrl
-      description: >-
-        Step 1 of 4. Issues a `resource_id` and a presigned S3 URL. Upload the
-        file there with `PUT`, then call verify, poll the status and send the
-        message with the `attachment_id` you get back. The file never passes
-        through this API.
+      description: |-
+        Request a `resource_id` and a signed S3 upload URL. Upload the file to that URL with PUT, call verify, poll the status, then send a message with the returned `attachment_id`. The file goes directly to storage.
 
-
-        The uploaded object is **private**: until it is verified it has no
-        public address. Only `type: voice` is supported today.
+        The uploaded file is private and has no public URL until verification. Only `type: voice` is supported.
       tags:
         - Resources
       requestBody:
@@ -1810,34 +1733,31 @@ paths:
                 mime:
                   type: string
                   description: >-
-                    Mime type of the file you are about to upload: `audio/ogg`,
-                    `audio/mpeg`, `audio/mp4` (`audio/x-m4a`), `audio/webm`,
-                    `audio/wav` (`audio/x-wav`), `audio/x-flac`, `audio/x-aiff`,
-                    `audio/x-ms-wma`. Parameters are ignored —
-                    `audio/webm;codecs=opus` is `audio/webm`. Whatever you send,
-                    the stored voice is normalised to `ogg/opus`.
+                    MIME type of the file to upload: `audio/ogg`, `audio/mpeg`, `audio/mp4`
+                    (`audio/x-m4a`), `audio/webm`, `audio/wav` (`audio/x-wav`), `audio/x-flac`,
+                    `audio/x-aiff` or `audio/x-ms-wma`. Parameters are ignored, so
+                    `audio/webm;codecs=opus` is treated as `audio/webm`. The service converts voice
+                    recordings to Ogg/Opus.
                   example: audio/mpeg
                 name:
                   type: string
                   maxLength: 255
-                  description: >-
-                    Attachment name. The extension always follows the processed
-                    file; defaults to `voice_<timestamp>`.
+                  description: Attachment name. The file extension follows the processed format.
+                    Defaults to `voice_<timestamp>`.
                 size:
                   type: integer
                   minimum: 1
                   description: >-
-                    Size in bytes, when known — fails early if over the limit.
-                    The binding check runs after the upload.
+                    File size in bytes, if known. A value over the limit rejects the request before
+                    upload. The service checks the actual file size after upload.
                 chat_id:
                   type: string
                   maxLength: 255
                   description: >-
-                    External chat id. Pass it when the chat has its own S3
-                    credentials (PUT /chats/{chat_id}/s3-credentials) — the file
-                    then goes to that chat's bucket. Otherwise the tenant's
-                    bucket is used, and sending such a file into a chat that
-                    keeps its files elsewhere is rejected (422).
+                    External chat ID. Provide it when the chat has its own S3 credentials, set
+                    through `PUT /chats/{chat_id}/s3-credentials`. Otherwise, the file goes to the
+                    tenant's bucket. Sending it to a chat that uses a different bucket returns HTTP
+                    422.
       responses:
         "500":
           $ref: "#/components/responses/InternalServerError"
@@ -1868,7 +1788,7 @@ paths:
                     type: boolean
                   resource_id:
                     type: string
-                    description: Use it for verify, for the status poll and nowhere else.
+                    description: Use this ID to verify the upload and poll its status.
                   upload_url:
                     type: string
                     format: uri
@@ -1880,32 +1800,30 @@ paths:
                     additionalProperties:
                       type: string
                     description: >-
-                      Send these with the upload request. `x-amz-acl` is signed
-                      into the URL — S3 rejects the upload without it.
+                      Include these headers in the upload request. The signed URL requires
+                      `x-amz-acl`; S3 rejects the upload without it.
                     example:
                       x-amz-acl: private
                       Content-Type: audio/mpeg
                   max_size:
                     type: integer
-                    description: Maximum accepted file size, bytes.
+                    description: Maximum file size in bytes.
                   max_duration:
                     type: integer
                     description: >-
-                      Maximum accepted duration in seconds. Present only for
-                      types that have one — an image never carries it. Checked
-                      after the upload, so a longer file fails the resource
-                      (`status: failed`) rather than the request.
+                      Maximum duration in seconds, when the resource type has a duration limit. The
+                      service checks it after upload. Exceeding it sets the resource to `failed`
+                      rather than rejecting this request.
                   url_expires_at:
                     type: string
-                    description: When the presigned URL stops working.
+                    description: Time when the signed upload URL expires.
                     example: '2026-11-01T11:00:00.000Z'
                   expires_at:
                     type: string
-                    description: >-
-                      Until when the resource is accepted for verification.
+                    description: Deadline for verifying the resource.
                     example: '2026-11-02T10:00:00.000Z'
         '404':
-          description: '`chat_id` belongs to no chat.'
+          description: No chat matches `chat_id`.
           content:
             application/json:
               schema:
@@ -1915,9 +1833,10 @@ paths:
                 allOf:
                   - $ref: '#/components/schemas/StatusError'
         "422":
-          description: Request validation failed, or storage/size checks rejected the upload.
-            Missing S3 credentials are a controller error; an unsupported MIME type is a
-            validation error.
+          description: >-
+            Invalid request data, missing storage credentials or a file size over the limit. Missing
+            S3 credentials return an operation error; an unsupported MIME type returns a validation
+            error.
           content:
             application/json:
               schema:
@@ -1952,18 +1871,12 @@ paths:
     post:
       summary: Verify an uploaded file
       operationId: resource.verify
-      description: >-
-        Step 3 of 4 — tells the service the upload is finished. The file is
-        checked for being present, within the size limit and matching the
-        declared format; everything heavier (decoding, normalising to
-        `ogg/opus`, duration and waveform) runs asynchronously.
+      description: |-
+        Tell the service that the upload is complete. It checks that the file exists, fits the size limit and matches the declared format. Decoding, conversion to Ogg/Opus, duration checks and waveform generation run in the background.
 
+        If a resource has failed, create a new one instead of verifying it again.
 
-        A failed resource is **not** re-verified: start over with a new one.
-
-
-        Unless the resource is already `ready` or `failed`, the response carries
-        `Retry-After` — wait that long before the first poll.
+        Unless the resource is already `ready` or `failed`, the response includes `Retry-After`. Wait that many seconds before polling.
       tags:
         - Resources
       responses:
@@ -1974,7 +1887,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         '202':
-          description: Accepted — verification started.
+          description: Verification started.
           headers:
             Retry-After:
               description: Seconds to wait before the first poll.
@@ -1997,11 +1910,11 @@ paths:
                   - $ref: '#/components/schemas/ResourceStatus'
         '200':
           description: >-
-            Already being processed, or already finished — nothing was started
-            a second time. Safe to call again if you lost the response.
+            The resource is already processing or finished. The API does not start it again, so you
+            can repeat this call if you lost the response.
           headers:
             Retry-After:
-              description: Seconds to wait before polling again; absent once the status is terminal.
+              description: Seconds to wait before polling again. Omitted when the status is `ready` or `failed`.
               schema:
                 example: 3
                 type: integer
@@ -2054,9 +1967,9 @@ paths:
       summary: Resource status
       operationId: resource.show
       description: >-
-        Poll until `status` is `ready` (then `attachment_id` is filled) or
-        `failed` (then `error` says why). While the resource is still being
-        worked on, the response carries `Retry-After`.
+        Poll until `status` is `ready` or `failed`. When ready, use `attachment_id` to send the
+        file. On failure, read `error` for the reason. While processing continues, the response
+        includes `Retry-After`.
       tags:
         - Resources
       responses:
@@ -2070,7 +1983,7 @@ paths:
           description: Current status.
           headers:
             Retry-After:
-              description: Seconds to wait before polling again; absent once the status is terminal.
+              description: Seconds to wait before polling again. Omitted when the status is `ready` or `failed`.
               schema:
                 example: 3
                 type: integer
@@ -2078,7 +1991,7 @@ paths:
             application/json:
               examples:
                 ready:
-                  summary: Processing finished; send attachment_id in a message
+                  summary: Processing finished; send `attachment_id` in a message
                   value:
                     status: true
                     resource:
@@ -2218,7 +2131,7 @@ paths:
             application/json:
               examples:
                 minimal:
-                  summary: Default response without an entity
+                  summary: Default response without the resource
                   value:
                     status: true
                 representation:
@@ -2368,7 +2281,7 @@ paths:
                   summary: Invalid request data
                   value: *a1
                 serverError:
-                  summary: Caught exception with APP_DEBUG=false
+                  summary: Handled server error with debug mode disabled
                   value:
                     status: false
                     message: Server error
@@ -2391,7 +2304,7 @@ paths:
             application/json:
               examples:
                 minimal:
-                  summary: Default response without an entity
+                  summary: Default response without the resource
                   value:
                     status: true
                 representation:
@@ -2428,8 +2341,9 @@ paths:
         - Users
       responses:
         "422":
-          description: The operation failed inside a caught exception. Production masks the
-            exception detail as Server error; APP_DEBUG=true exposes the original message.
+          description: >-
+            The endpoint handled an internal error. With `APP_DEBUG=false`, the message is `Server
+            error`. With `APP_DEBUG=true`, the response includes the original error message.
           content:
             application/json:
               schema:
@@ -2509,10 +2423,8 @@ paths:
         - name: with_last_message
           in: query
           description: >-
-            Embed each chat's latest message as `last_message`
-            (a MessageResource object). 1 = yes, 0 = no — backend wants the
-            integer wire value; Laravel's `boolean` rule on `ChatsRequest`
-            rejects the string `true`/`false`.
+            Include each chat's latest message as `last_message`. Send integer `1` to include it or
+            `0` to omit it. This endpoint rejects the strings `true` and `false`.
           required: false
           schema:
             example: 1
@@ -2522,14 +2434,12 @@ paths:
         - name: with_participants
           in: query
           description: >-
-            Embed each chat's participants as `participants` (a ParticipantResource
-            array). 1 = yes, 0 = no — same integer wire value as
-            `with_last_message`. Honored only for `private` chats and `group`
-            chats up to the tenant's threshold (default 100 members); larger
-            groups require the `api_settings.participants_listing.list_large_groups`
-            tenant override. When participants are withheld the chat instead
-            carries `participants_omitted` explaining why. `supergroup` and
-            `channel` chats never embed participants.
+            Include each chat's participants in `participants`. Send integer `1` to include them or
+            `0` to omit them, as with `with_last_message`. This works for `private` chats and
+            `group` chats up to the tenant's size threshold, which defaults to 100 members. Larger
+            groups need `api_settings.participants_listing.list_large_groups` enabled. If the API
+            omits participants, `participants_omitted` explains why. `supergroup` and `channel`
+            chats never include participants.
           required: false
           schema:
             example: 1
@@ -2646,7 +2556,7 @@ paths:
                   summary: Invalid request data
                   value: *a1
                 serverError:
-                  summary: Caught exception with APP_DEBUG=false
+                  summary: Handled server error with debug mode disabled
                   value:
                     status: false
                     message: Server error
@@ -3121,11 +3031,10 @@ paths:
       tags:
         - Settings
       description: >-
-        Controls whether large `group` chats expose their participants inline
-        via `with_participants` on GET /users/{user_id}/chats (and other
-        ChatResource endpoints). Stored under
-        `api_settings.participants_listing`. At least one field is required;
-        fields are updated independently.
+        Control whether responses include participants for large `group` chats when you request
+        `with_participants`, including on `GET /users/{user_id}/chats`. Settings are stored in
+        `api_settings.participants_listing`. Provide at least one field. Each supplied field updates
+        independently.
       requestBody:
         required: true
         content:
@@ -3139,15 +3048,14 @@ paths:
                 list_large_groups:
                   type: boolean
                   description: >-
-                    When true, groups larger than `group_threshold` also embed
-                    their participants. `supergroup`/`channel` are unaffected.
+                    Include participants for groups larger than `group_threshold`. Does not affect
+                    `supergroup` or `channel` chats.
                 group_threshold:
                   type: integer
                   minimum: 1
                   maximum: 1000
-                  description: >-
-                    Group size up to which participants are always embedded.
-                    Defaults to 100 when unset.
+                  description: Maximum group size for including participants without
+                    `list_large_groups`. Defaults to 100.
       responses:
         "422":
           description: Request validation failed. Examples use English validation messages.
@@ -3200,8 +3108,8 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         '200':
           description: >-
-            Data cleared synchronously. Returned only when `sync=true` — the job
-            runs inline and completes before the response (no `job_id`).
+            Data cleared. Returned only with `sync=true`. The operation finishes before the response
+            and returns no `job_id`.
           content:
             application/json:
               schema:
@@ -3212,9 +3120,7 @@ paths:
                   status:
                     type: boolean
         '202':
-          description: >-
-            Clear-data job dispatched asynchronously. This is the default when
-            `sync` is not set; the job runs in the background.
+          description: Data clearing queued to run in the background. This is the default when you omit `sync`.
           content:
             application/json:
               schema:
@@ -3254,10 +3160,9 @@ components:
         pin_messages: none
       type: object
       description: >-
-        Per-chat right overrides. Each key optional; booleans accept
-        `true`/`false`/`null`. Mirrors the signed-link rights schema.
-        A repeated participant id (or one equal to the chat owner) keeps
-        only its first occurrence.
+        Rights set for a participant in a specific chat. Every key is optional; boolean rights
+        accept `true`, `false` or `null`. These are the same rights available in signed links. When
+        a participant ID repeats or matches the owner, only its first occurrence is used.
       properties:
         send_messages: { type: boolean, nullable: true }
         can_press_buttons: { type: boolean, nullable: true }
@@ -3286,11 +3191,9 @@ components:
         email: alex@example.com
       type: object
       description: >-
-        Chat owner payload. Validation itself marks every field optional, but
-        POST /chats rejects a chat without owner data (422 "Chat owner is
-        required"). Omitting `id` creates a fresh detached user record on
-        every call — always pass `id`. The owner is also added as the chat's
-        first participant and may carry per-chat `rights`.
+        Chat owner data. Although validation makes every field optional, `POST /chats` returns HTTP
+        422 without an owner. Always provide `id`: omitting it creates a separate user on each call.
+        The owner becomes the first participant and can have rights set for this chat.
       properties:
         id:
           type: string
@@ -3311,9 +3214,9 @@ components:
           type: object
           maxProperties: 100
           description: >-
-            Scalar values (null allowed); nested objects are flattened into
-            dot-notation keys. NOTE: currently ignored by the user upsert —
-            not persisted.
+            Values can be strings, numbers, booleans or null. Nested objects become keys separated
+            by dots. The chat user create-or-update code currently ignores this field, so it is not
+            saved.
           additionalProperties:
             oneOf:
               - type: string
@@ -3328,17 +3231,16 @@ components:
         id: customer-1042
         name: Maya Patel
         email: maya@example.com
-      description: |
-        Participant payload for chat creation / addParticipants / sendMessage.
-        Distinct from `User` because participants carry an optional `is_bot` flag
-        that the bare User entity doesn't model.
+      description: >-
+        Participant data for creating a chat, adding participants or sending messages. Unlike
+        `User`, this input includes an optional `is_bot` flag.
       type: object
       required:
         - id
       properties:
         id:
           type: string
-          description: External user id (no length limit is enforced).
+          description: External user ID. No length limit is enforced.
         name:
           type: string
           maxLength: 100
@@ -3351,14 +3253,13 @@ components:
           format: uri
         picture:
           type: string
-          description: Plain string — not validated as a URL here.
+          description: String. This endpoint does not check whether it is a URL.
         is_bot:
           type: boolean
           description: >-
-            Marks the participant as a bot. Applied only when the user is
-            created by this call; for a user that already exists the field is
-            ignored, so the flag cannot be flipped later. Not accepted on the
-            signed chat-frame link.
+            Mark the participant as a bot when this call creates the user. Ignored for an existing
+            user, so you cannot change the flag later. Not accepted for participants in signed chat
+            links.
         rights:
           $ref: '#/components/schemas/ParticipantRights'
 
@@ -3392,14 +3293,10 @@ components:
         webhook:
           type: object
           description: >-
-            Personal webhook of this button: a press on it is delivered to
-            `url` instead of the chat/tenant webhook. Only valid on a `remote`
-            button — on any other type the request is rejected with 422. Can
-            only be set through the API (buttons set over the socket cannot
-            carry it). API
-            responses return it, chat participants never see it — the widget
-            and the socket both drop the field. The tenant-level
-            `webhook.disabled` switch does not silence it.
+            Webhook for this button. A press is sent to `url` instead of the chat or tenant webhook.
+            Only `remote` buttons accept it; other types return HTTP 422. Set it through the API,
+            not the socket. API responses include it, but the widget and socket hide it from chat
+            participants. The tenant's `webhook.disabled` setting does not disable this webhook.
           required:
             - url
           additionalProperties: false
@@ -3413,18 +3310,17 @@ components:
               enum: [replace, additional]
               default: replace
               description: >-
-                `replace` — this URL takes the place of the chat/tenant webhook
-                for presses of this button; `additional` — the press goes to
-                this URL and to the chat/tenant webhook as well.
+                `replace` sends button presses to this URL instead of the chat or tenant webhook.
+                `additional` sends them to both.
 
     Avatar:
       example:
         kind: auto
         color: "#4263eb"
         initials: MP
-      description: |
-        User avatar — either a URL string when an image is set, or an object
-        describing an auto-generated placeholder (initials on a colored bg).
+      description: >-
+        User avatar: a URL string for an uploaded image, or an object describing generated initials
+        on a colored background.
       oneOf:
         - type: string
           format: uri
@@ -3434,7 +3330,7 @@ components:
           properties:
             kind:
               type: string
-              description: Auto-generated avatar kind (e.g. "auto")
+              description: Generated avatar type, for example `auto`.
             color:
               type: string
               description: Display color for the placeholder
@@ -3451,9 +3347,8 @@ components:
       required:
         - id
         - name
-      description: >-
-        On POST /chats/{chat_id}/messages `name` is required only when the
-        user doesn't exist yet (or exists without a name).
+      description: For `POST /chats/{chat_id}/messages`, provide `name` unless the user already has
+        a stored name.
       properties:
         id:
           type: string
@@ -3474,9 +3369,8 @@ components:
           type: object
           maxProperties: 100
           description: >-
-            Scalar values; nested objects are flattened into dot-notation
-            keys. NOTE: on chat-scoped endpoints (send message, chat create)
-            the user upsert currently ignores metadata.
+            Values must be strings, numbers or booleans. Nested objects become keys separated by
+            dots. Creating or updating a user through chat endpoints currently ignores this field.
           additionalProperties:
             oneOf:
               - type: string
@@ -3621,9 +3515,8 @@ components:
           description: Present only when the chat has messages.
         last_message:
           description: >-
-            The chat's most recent message. Present only when requested via
-            `with_last_message` (GET /chats, GET /chats/{chat_id},
-            GET /users/{user_id}/chats).
+            The latest message. Included only when you request `with_last_message` on `GET /chats`,
+            `GET /chats/{chat_id}` or `GET /users/{user_id}/chats`.
           allOf:
             - $ref: '#/components/schemas/MessageResource'
         owner_id:
@@ -3636,15 +3529,14 @@ components:
         participants:
           type: array
           description: >-
-            The chat's participants. Present only when requested via
-            `with_participants` and the chat is eligible (see the parameter).
+            Chat participants. Included only when you request `with_participants` and the chat meets
+            the size and type rules described for that parameter.
           items:
             $ref: '#/components/schemas/ParticipantResource'
         participants_omitted:
           type: object
-          description: >-
-            Present instead of `participants` when `with_participants` was
-            requested but participants were withheld for this chat.
+          description: Explains why the API omitted `participants` even though you requested
+            `with_participants`.
           required:
             - reason
             - members_count
@@ -3653,19 +3545,19 @@ components:
               type: string
               enum: [large_group, unsupported_type]
               description: >-
-                `large_group` — a group above the tenant threshold with the
-                override off (see `hint`); `unsupported_type` — a supergroup or
-                channel, which never embeds participants.
+                `large_group` means the group exceeds the tenant's size threshold and listing large
+                groups is disabled; see `hint`. `unsupported_type` means the chat is a supergroup or
+                channel, which never includes participants.
             members_count:
               type: integer
             hint:
               type: string
               description: >-
-                How to lift the omission. Present only for `large_group`, where
-                enabling the tenant override would include participants.
+                How to include participants. Present only for `large_group`, when enabling the
+                tenant setting would include them.
         metadata:
           type: object
-          description: Present only when non-empty. Values are scalars.
+          description: Included only when non-empty. Values are strings, numbers or booleans.
           additionalProperties:
             oneOf:
               - type: string
@@ -3702,12 +3594,11 @@ components:
           type: string
         seq:
           type: integer
-          description: Monotonic per-chat sequence number (the sort key).
+          description: Sequence number that increases within each chat. Used to sort messages.
         user_id:
           type: string
-          description: >-
-            The sender's EXTERNAL id when known; the internal id for legacy
-            messages without one.
+          description: The sender's external user ID, or the internal ID for older messages without
+            an external ID.
         text:
           type: string
           nullable: true
@@ -3730,9 +3621,7 @@ components:
           description: Number of stored previous versions
         extra:
           type: object
-          description: >-
-            NOTE: serialized as an empty JSON array `[]` (not `{}`) when
-            there are no extra fields.
+          description: An empty value is `[]`.
           additionalProperties:
             oneOf:
               - type: string
@@ -3740,7 +3629,7 @@ components:
               - type: boolean
         recipient_id:
           type: string
-          description: External recipient id; present only when set.
+          description: External recipient ID. Included only when set.
         buttons:
           type: array
           maxItems: 20
@@ -3757,17 +3646,17 @@ components:
         total: 1
         output: 1
       type: object
-      description: Row counts behind a list response.
+      description: Item counts for a list response.
       required:
         - total
         - output
       properties:
         total:
           type: integer
-          description: Rows the query matched across all pages.
+          description: Total number of matching items across all pages.
         output:
           type: integer
-          description: Rows this page carries.
+          description: Number of items on this page.
 
     Pagination:
       example:
@@ -3777,7 +3666,7 @@ components:
         next_page_url: null
         prev_page_url: null
       type: object
-      description: Page state of a list response.
+      description: Page information for a list response.
       required:
         - items_per_page
         - current
@@ -3785,11 +3674,10 @@ components:
       properties:
         items_per_page:
           type: integer
-          description: Effective page size — the requested `limit` after clamping.
+          description: Page size after applying the endpoint's limit.
         current:
           type: integer
-          description: >-
-            Requested page clamped to the page count; 0 when nothing matched.
+          description: Requested page number, reduced to the last page if necessary. Zero when no items match.
         total:
           type: integer
           description: Number of pages; 0 when nothing matched.
@@ -3808,14 +3696,12 @@ components:
         mime: audio/ogg
         size: 98304
       type: object
-      description: One shape of a file. Private shapes carry no `url`.
+      description: One version of a file. Private versions have no `url`.
       properties:
         url:
           type: string
           format: uri
-          description: >-
-            Absent for shapes that stay private — `original` is kept for
-            reprocessing and is never published.
+          description: Omitted for private versions. The original file stays private for later processing.
         mime:
           type: string
         size:
@@ -3911,8 +3797,8 @@ components:
             size: 98304
       type: object
       description: >-
-        A file attached to a message. The flat fields describe what to show or
-        play by default; `variants` lists the other shapes of the same file.
+        A file attached to a message. The top-level fields describe the default display or playback
+        version. `variants` lists other versions of the same file.
       required:
         - id
         - name
@@ -3927,11 +3813,11 @@ components:
         mime:
           type: string
           description: >-
-            Mime of the default representation. A voice that went through the
-            pipeline is always `audio/ogg`, whatever was uploaded.
+            MIME type of the default version. Processed voice recordings always use `audio/ogg`,
+            regardless of the uploaded format.
         size:
           type: integer
-          description: Size of the default representation, bytes.
+          description: Size of the default version in bytes.
         url:
           type: string
           format: uri
@@ -3964,9 +3850,8 @@ components:
           type: array
           nullable: true
           maxItems: 100
-          description: >-
-            Loudness envelope of a voice recording, values 0–31 (64 of them for
-            anything the pipeline produced).
+          description: Loudness samples for a voice recording. Processed recordings have 64 values,
+            each from 0 to 31.
           items:
             type: integer
             minimum: 0
@@ -3974,27 +3859,25 @@ components:
         resizes:
           type: object
           description: >-
-            LEGACY — image resizes as width => url. Mirrors `variants.sizes`,
-            which carries the same files with their dimensions and types.
+            Legacy image versions keyed by width, with a URL for each. The same files appear in
+            `variants.sizes` with dimensions and MIME types.
           additionalProperties:
             type: string
             format: uri
         variants:
           type: object
-          description: >-
-            The same file in its other shapes. Present for anything the resource
-            pipeline processed.
+          description: Other versions of the same file. Included for files processed through the resource API.
           properties:
             original:
               allOf:
                 - $ref: '#/components/schemas/AttachmentVariant'
-              description: As uploaded. Kept private, so it has no `url`.
+              description: Original uploaded file. Kept private, with no `url`.
             playable:
               allOf:
                 - $ref: '#/components/schemas/AttachmentVariant'
               description: >-
-                Normalised for playback everywhere — `ogg/opus` for a voice.
-                This is what the flat `url` points at.
+                Version converted for playback. Voice recordings use Ogg/Opus. The top-level `url`
+                points to this version.
             preview:
               allOf:
                 - $ref: '#/components/schemas/AttachmentVariant'
@@ -4010,8 +3893,7 @@ components:
         status: false
         message: Chat already exists
       type: object
-      description: >-
-        Controller-level failure — `status: false` plus a `message`.
+      description: "Operation error with `status: false` and a `message`."
       properties:
         status:
           type: boolean
@@ -4045,14 +3927,13 @@ components:
               type: string
               enum: [pending, verifying, processing, ready, failed]
               description: >-
-                `pending` — waiting for the upload; `verifying` — checking the
-                file; `processing` — normalising it; `ready` — done,
-                `attachment_id` is filled; `failed` — see `error`, start over
-                with a new resource.
+                `pending`: waiting for upload. `verifying`: checking the file. `processing`:
+                converting it. `ready`: finished, with `attachment_id` set. `failed`: read `error`
+                and start again with a new resource.
             attachment_id:
               type: string
               nullable: true
-              description: Send this to POST /chats/{chat_id}/messages.
+              description: Use this ID to send the file through `POST /chats/{chat_id}/messages`.
             error:
               type: string
               nullable: true
@@ -4080,7 +3961,8 @@ components:
 
   responses:
     RequestForbidden:
-      description: Tenant resolution or the request authorization check rejected the credentials.
+      description: The API could not identify the tenant from the credentials, or the request was
+        not authorized.
       content:
         application/json:
           schema:
@@ -4092,7 +3974,7 @@ components:
               message: Unauthorized
           examples:
             tenantRejected:
-              summary: Tenant resolution rejected the credentials
+              summary: The API could not identify the tenant from the credentials
               value:
                 message: Unauthorized
             requestRejected:
@@ -4100,8 +3982,9 @@ components:
               value:
                 message: This action is unauthorized.
     NotFound:
-      description: "The chat in the URL was not found during route-model binding. JSON response
-        with Accept: application/json and APP_DEBUG=false."
+      description: >-
+        The chat ID in the URL was not found. These JSON examples assume `Accept: application/json`
+        and `APP_DEBUG=false`.
       content:
         application/json:
           schema:
@@ -4112,8 +3995,7 @@ components:
             example: &a1
               message: No query results for model [App\Models\Chat].
     UserNotFound:
-      description: The user in the URL was not found during route-model binding. The external
-        user ID is included in the message.
+      description: The user ID in the URL was not found. The message includes the external user ID.
       content:
         application/json:
           schema:
@@ -4124,7 +4006,7 @@ components:
             example:
               message: No query results for model [App\Models\User] agent-7
     ChatOrUserNotFound:
-      description: The chat or user in the URL was not found during route-model binding.
+      description: The chat or user ID in the URL was not found.
       content:
         application/json:
           schema:
@@ -4160,8 +4042,9 @@ components:
               value:
                 message: No query results for model [App\Models\Message].
     ParticipantNotFound:
-      description: Route binding failed, or the resolved user is not a participant. The
-        controller response includes status; binding errors do not.
+      description: >-
+        The chat or user was not found, or the user is not a chat participant. Only the last case
+        includes `status` in the response.
       content:
         application/json:
           schema:
@@ -4187,7 +4070,7 @@ components:
                 status: false
                 message: User not found in chat
     Unauthenticated:
-      description: API authentication failed before tenant resolution.
+      description: API authentication failed before the API could identify the tenant.
       content:
         application/json:
           schema:
@@ -4198,7 +4081,7 @@ components:
             example:
               message: Unauthenticated.
     Forbidden:
-      description: Tenant resolution rejected the authenticated credentials.
+      description: The API authenticated the credentials but could not identify the tenant.
       content:
         application/json:
           schema:
@@ -4209,8 +4092,9 @@ components:
             example:
               message: Unauthorized
     InternalServerError:
-      description: "An uncaught exception with APP_DEBUG=false. Caught controller exceptions may
-        instead return HTTP 422 and status: false."
+      description: >-
+        An error the endpoint did not handle, with `APP_DEBUG=false`. Endpoints that handle internal
+        errors may return HTTP 422 with `status: false` instead.
       content:
         application/json:
           schema:
@@ -4241,7 +4125,7 @@ components:
               message: Chat messages are temporarily locked. Please retry shortly.
               code: chat_storage_locked
     InvalidPagination:
-      description: A pagination parameter failed validation; this example uses limit=0.
+      description: Invalid pagination parameter. This example uses `limit=0`.
       content:
         application/json:
           schema:
@@ -4256,9 +4140,8 @@ components:
   headers:
     PreferenceApplied:
       description: >-
-        Present (as `return=representation`) when the client requested the
-        entity via `Prefer: return=representation` (or the deprecated
-        `?result=yes` flag) and the server honored it. Per RFC 7240.
+        Contains `return=representation` when the server returns the resource you requested through
+        `Prefer: return=representation` or the deprecated `?result=yes` flag. Defined by RFC 7240.
       required: false
       schema:
         example: return=representation
@@ -4280,12 +4163,9 @@ components:
       in: query
       required: false
       description: >-
-        Embed the chat owner as `owner` (a UserResource) inside each returned
-        chat. Truthy values: `1`, `true`, `on`, `yes` (unvalidated — anything
-        else counts as no). On GET /chats it is force-disabled when the
-        `owner` filter is used. On POST /chats and PUT /chats/{chat_id} it
-        applies only when the chat is echoed back
-        (`Prefer: return=representation`).
+        Include each chat's owner in `owner`. Use `1`, `true`, `on` or `yes` to include it; other
+        values omit it. On `GET /chats`, using the `owner` filter disables this option. On `POST
+        /chats` and `PUT /chats/{chat_id}`, it applies only with `Prefer: return=representation`.
       schema:
         type: string
         example: '1'
@@ -4295,10 +4175,9 @@ components:
       in: query
       required: false
       description: >-
-        Embed each chat's latest message as `last_message` (a
-        MessageResource). Truthy values: `1`, `true`, `on`, `yes`
-        (unvalidated here; on GET /users/{user_id}/chats this parameter is
-        validated as a Laravel boolean instead — see that endpoint).
+        Include each chat's latest message in `last_message`. Use `1`, `true`, `on` or `yes` to
+        include it; other values omit it. On `GET /users/{user_id}/chats`, validation is stricter:
+        send integer `1` or `0`, as described for that endpoint.
       schema:
         type: string
         example: '1'
@@ -4310,17 +4189,16 @@ components:
       schema:
         example: false
         type: boolean
-      description: force sync execution of method
+      description: Wait for the operation to finish before responding.
 
     preferReturnParam:
       name: Prefer
       in: header
       required: false
       description: >-
-        RFC 7240 preference for echoing the affected entity in the response.
-        `return=representation` includes it; `return=minimal` (default) returns
-        only `status`. When honored, the response adds a
-        `Preference-Applied: return=representation` header.
+        Choose whether the response includes the changed resource. `return=representation` includes
+        it; `return=minimal` (the default) returns only `status`. When the server includes the
+        resource, it also sends `Preference-Applied: return=representation`. Defined by RFC 7240.
       schema:
         example: return=representation
         type: string
@@ -4330,9 +4208,7 @@ components:
       name: with_participants
       in: query
       required: false
-      description: >-
-        Also include the created `participants`. Only with
-        `Prefer: return=representation`.
+      description: "Include the created `participants`. Requires `Prefer: return=representation`."
       schema:
         example: true
         type: boolean
@@ -4344,9 +4220,8 @@ components:
       required: false
       deprecated: true
       description: >-
-        DEPRECATED — use `Prefer: return=representation` instead. Legacy flag:
-        `yes` includes the affected entity in the response. Still honored;
-        usage is logged server-side.
+        Deprecated. Use `Prefer: return=representation`. This older flag still accepts `yes` to
+        include the changed resource. The server logs its use.
       schema:
         example: no
         type: string
@@ -4359,9 +4234,8 @@ components:
       required: false
       deprecated: true
       description: >-
-        DEPRECATED — use `with_participants` instead. Legacy flag: `yes` (with
-        `result=yes`) includes the created participants. Still honored; usage
-        is logged server-side.
+        Deprecated. Use `with_participants`. This older flag still accepts `yes` with `result=yes`
+        to include created participants. The server logs its use.
       schema:
         example: no
         type: string
@@ -4373,10 +4247,9 @@ components:
       in: query
       required: false
       description: >-
-        Items per page (default 50). Must be an integer >= 1 — `0` and negative
-        values are rejected with 422. Values above the endpoint's ceiling are
-        silently clamped, not rejected; the ceiling is 1000 everywhere except
-        GET /users/{user_id}/chats, where it is 250.
+        Items per page, defaulting to 50. Provide an integer of at least 1; zero and negative values
+        return HTTP 422. Larger values are reduced to the endpoint limit: 1000 for most endpoints,
+        or 250 for `GET /users/{user_id}/chats`.
       schema:
         example: 20
         type: integer
@@ -4388,8 +4261,8 @@ components:
       in: query
       required: false
       description: >-
-        Page number (default 1). Must be an integer >= 1; a page past the last
-        one is clamped to the last page.
+        Page number, defaulting to 1. Provide an integer of at least 1. If you request a page beyond
+        the last page, the API returns the last page.
       schema:
         example: 1
         type: integer
@@ -4401,11 +4274,10 @@ components:
       type: http
       scheme: bearer
       description: >-
-        Opaque tenant token (`Client.api_token`) — not a JWT. Must be sent in
-        the `Authorization: Bearer` header: tenant resolution compares
-        exactly this header, so query-string token variants do not work.
-        Missing or wrong token yields 401 (auth guard) or 403 (tenant
-        resolution).
+        Send the tenant token (`Client.api_token`) as provided in `Authorization: Bearer
+        YOUR_API_TOKEN`. It is not a JSON Web Token (JWT). Tokens in query parameters are not
+        supported. Missing or invalid tokens can return HTTP 401 during authentication or HTTP 403
+        when identifying the tenant.
 
 security:
   - bearerAuth: []
@@ -4416,9 +4288,9 @@ tags:
   - name: Chats
     description: Chat management
   - name: Chat Participants
-    description: Chat participants management
+    description: Chat participant management
   - name: Chat Messages
-    description: Chat messages management
+    description: Chat message management
   - name: Chat Webhooks
     description: Chat webhook configuration
   - name: Chat S3
