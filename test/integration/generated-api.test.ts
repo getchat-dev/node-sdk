@@ -65,7 +65,6 @@ describe('generated .api.* (openapi-driven, Zod-validated)', () => {
         test('path params with spaces get encoded by requestApi encodeURI', async () => {
             server.respondWith(loadFixture('chats/show/success'));
             await sdk.api.chatShow({ path: { chat_id: 'c with space' } });
-            // requestApi does encodeURI on the full URL — spaces get %20
             assert.match(server.lastRequest!.path!, /chats\/c%20with%20space/);
         });
     });

@@ -31,7 +31,7 @@ describe('requestApi (HTTP plumbing)', () => {
         assert.equal(req.method, 'GET');
         assert.match(req.path!, /^\/api\/v1\/chats\?/);
         assert.match(req.path!, /page=2/);
-        assert.match(req.path!, /filter%255Bstatus%255D=open/);
+        assert.match(req.path!, /filter%5Bstatus%5D=open/);
         assert.equal(req.rawBody, '');
     });
 

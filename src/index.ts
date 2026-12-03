@@ -246,7 +246,7 @@ export class Emby {
     ): Promise<T> {
         let sParams = '';
 
-        let _url = `${this.apiUrl}/api/${version}/${method}`;
+        let _url = encodeURI(`${this.apiUrl}/api/${version}/${method}`);
 
         const isBodyMethod = type === 'post' || type === 'put';
         if (isBodyMethod) {
@@ -257,8 +257,6 @@ export class Emby {
             const merged = query ? { ...params, ...query } : params;
             _url += `?${querystring.stringify(flatten(merged) as querystring.ParsedUrlQueryInput)}`;
         }
-
-        _url = encodeURI(_url);
 
         const urlObj = new URL(_url);
 

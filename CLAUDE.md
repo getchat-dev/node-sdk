@@ -161,7 +161,7 @@ Each method is typed `async <T = XResponse>(...): Promise<T>` — the default `T
 - A `not: { required: [a, b] }` sibling of an object becomes a `.refine()` rejecting "both at once" (nothing in the spec uses it today; `voice_url` vs `voice_id` did before `attachment_id` replaced `voice_id`). Its mirror, an `anyOf` of pure `required` groups, is the "at least one of" refine.
 - `oneOf` / `anyOf` → `z.union([...])`. `Avatar` and other discriminated-ish unions ride this path; we don't model strictness, the first matching branch wins.
 - `allOf` → intersection: a single-member `allOf` (the `$ref` + description pattern) collapses to that member; multiple members nest via `z.intersection`.
-- Path-param substitution **does not** call `encodeURIComponent` — `requestApi` runs `encodeURI()` on the full URL, and double-encoding would produce `%252F` instead of `%2F`. This matches the behavior of the hand-written methods.
+- Path-param substitution uses raw values. `requestApi` runs `encodeURI()` before appending the serialized query string.
 - For `PUT`/`POST` operations that also have URL query params, the generator passes the parsed `query` as the 5th arg to `requestApi`; header params (`in: header`) as the 6th; per-call control options (`pickRequestControl(input)`) always as the 7th.
 
 ### `openapi.yml` and the live-test feedback loop

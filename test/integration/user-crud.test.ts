@@ -150,8 +150,7 @@ describe('Emby user CRUD wrappers', () => {
             assert.match(path, /read=true/);
             assert.match(path, /page=2/);
             assert.match(path, /limit=100/);
-            // metadata gets PHP-style flattened + double-encoded brackets via flatten()
-            assert.match(path, /metadata%255Bdep%255D=cs/);
+            assert.match(path, /metadata%5Bdep%5D=cs/);
         });
 
         test('with_last_message: true is coerced to integer 1 on the wire', async () => {

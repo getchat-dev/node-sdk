@@ -96,8 +96,8 @@ describe('Emby.getChats()', () => {
     test('metadata deep object is flattened into query', async () => {
         server.respondWith(loadFixture('chats/list/success'));
         await sdk.getChats({ metadata: { department: 'cs', priority: 'high' } });
-        assert.match(server.lastRequest!.path!, /metadata%255Bdepartment%255D=cs/);
-        assert.match(server.lastRequest!.path!, /metadata%255Bpriority%255D=high/);
+        assert.match(server.lastRequest!.path!, /metadata%5Bdepartment%5D=cs/);
+        assert.match(server.lastRequest!.path!, /metadata%5Bpriority%5D=high/);
     });
 
     test('date range filters are forwarded', async () => {

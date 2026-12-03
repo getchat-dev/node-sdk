@@ -549,9 +549,7 @@ function emitOperationsFile(operations: CollectedOp[]): string {
         parts.push(`            const parsed = ${op.name}Input.parse(input);`);
         parts.push('            const control = pickRequestControl(input);');
 
-        // Build URL. NOTE: we intentionally do NOT encodeURIComponent here — requestApi does
-        // encodeURI() on the full URL. Matches the behavior of the hand-written methods
-        // (e.g. getChatInfo uses `chats/${id}` raw).
+        // Leave path params raw because requestApi encodes the URL before appending the query string.
         let urlExpr: string;
         if (op.pathParams.length > 0) {
             const filled = op.pathTemplate.replace(/\{([^}]+)\}/g, (_, name: string) => {

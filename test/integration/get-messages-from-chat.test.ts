@@ -74,15 +74,25 @@ describe('Emby.getMessagesFromChat()', () => {
     test('extra deep object with scalars flattens into query', async () => {
         server.respondWith(loadFixture('chats/messages-list/success'));
         await sdk.getMessagesFromChat('c1', { extra: { kind: 'report', priority: '5' } });
-        assert.match(server.lastRequest!.path!, /extra%255Bkind%255D=report/);
-        assert.match(server.lastRequest!.path!, /extra%255Bpriority%255D=5/);
+        assert.match(server.lastRequest!.path!, /extra%5Bkind%5D=report/);
+        assert.match(server.lastRequest!.path!, /extra%5Bpriority%5D=5/);
     });
+
+    for (const value of ['consultation-42', 'consultation 42+50%']) {
+        test(`extra consultation filter survives URL parsing (${value})`, async () => {
+            server.respondWith(loadFixture('chats/messages-list/success'));
+            await sdk.getMessagesFromChat('c1', { extra: { booking_question_consultation_id: value } });
+
+            const { searchParams } = new URL(server.lastRequest!.path!, server.baseUrl);
+            assert.equal(searchParams.get('extra[booking_question_consultation_id]'), value);
+        });
+    }
 
     test('extra with smart-boolean string becomes "1"/"0"', async () => {
         server.respondWith(loadFixture('chats/messages-list/success'));
         await sdk.getMessagesFromChat('c1', { extra: { enabled: 'yes', disabled: 'no' } });
-        assert.match(server.lastRequest!.path!, /extra%255Benabled%255D=true/);
-        assert.match(server.lastRequest!.path!, /extra%255Bdisabled%255D=false/);
+        assert.match(server.lastRequest!.path!, /extra%5Benabled%5D=true/);
+        assert.match(server.lastRequest!.path!, /extra%5Bdisabled%5D=false/);
     });
 
     test('extra with non-scalar values are dropped', async () => {
