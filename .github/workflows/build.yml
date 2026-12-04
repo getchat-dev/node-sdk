@@ -27,7 +27,9 @@ jobs:
     # module system get nothing.
     - run: ls dist/cjs/index.js dist/esm/index.js
 
-  test:
+  # Node-version-independent gates (types + formatting) — run once, not per
+  # matrix entry, since their result can't differ across Node versions.
+  lint:
     runs-on: ubuntu-latest
 
     steps:
@@ -38,6 +40,24 @@ jobs:
     - run: npm ci
     - run: npm run typecheck
     - run: npm run check
+
+  # The behaviour suite runs across every supported Node line. The reliability
+  # code (retry.ts, the timeout controller in index.ts) branches on Node-version
+  # APIs, so a single version would leave those paths unverified. Keep the lowest
+  # matrix entry equal to the `engines` floor in package.json.
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false   # one Node version failing must not hide the others
+      matrix:
+        node: ['20', '22', '24']
+
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: ${{ matrix.node }}
+    - run: npm ci
     - run: npm test
 
   # Validates the published package as a consumer sees it: the dual CJS/ESM
@@ -90,7 +110,7 @@ jobs:
   # A successful publish is then tagged as a GitHub Release, so a tag can never
   # point at a version that is not on the registry.
   publish:
-    needs: [build, test, verify-package]
+    needs: [build, lint, test, verify-package]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
@@ -140,7 +160,7 @@ jobs:
 
   # Send one summary after the checks and any publication attempt.
   notify:
-    needs: [build, test, verify-package, publish]
+    needs: [build, lint, test, verify-package, publish]
     if: always()
     runs-on: ubuntu-latest
 
@@ -151,6 +171,7 @@ jobs:
         CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
         BRANCH: ${{ github.head_ref || github.ref_name }}
         BUILD: ${{ needs.build.result }}
+        LINT: ${{ needs.lint.result }}
         TEST: ${{ needs.test.result }}
         VERIFY: ${{ needs.verify-package.result }}
         PUBLISH: ${{ needs.publish.result }}
@@ -168,18 +189,19 @@ jobs:
         TITLE="✅ node-sdk · checks passed"
         DETAIL=""
         RUN_LABEL="View CI run"
-        case "${BUILD}:${TEST}:${VERIFY}:${PUBLISH}:${RELEASE}:${PUBLISHED}" in
+        case "build=${BUILD} lint=${LINT} test=${TEST} verify=${VERIFY} publish=${PUBLISH} release=${RELEASE} published=${PUBLISHED}" in
           *cancelled*) TITLE="⚪ node-sdk · run canceled" ;;
-          failure:*) TITLE="❌ node-sdk · build failed" ;;
-          *:failure:*:*:*:*) TITLE="❌ node-sdk · tests failed" ;;
-          *:*:failure:*:*:*) TITLE="❌ node-sdk · package verification failed" ;;
-          *:*:*:failure:*:true)
+          *build=failure*) TITLE="❌ node-sdk · build failed" ;;
+          *lint=failure*) TITLE="❌ node-sdk · lint failed" ;;
+          *test=failure*) TITLE="❌ node-sdk · tests failed" ;;
+          *verify=failure*) TITLE="❌ node-sdk · package verification failed" ;;
+          *publish=failure*published=true)
             TITLE="❌ node-sdk · GitHub release failed"
             DETAIL="Version ${VERSION} was published to npm"
             ;;
-          *:*:*:failure:*:*) TITLE="❌ node-sdk · npm publish failed" ;;
-          *:*:*:success:*:true) TITLE="📦 node-sdk ${VERSION} published to npm" ;;
-          *:*:*:success:*:*) DETAIL="Version ${VERSION} is already on npm" ;;
+          *publish=failure*) TITLE="❌ node-sdk · npm publish failed" ;;
+          *publish=success*published=true) TITLE="📦 node-sdk ${VERSION} published to npm" ;;
+          *publish=success*) DETAIL="Version ${VERSION} is already on npm" ;;
         esac
         case "${TITLE}" in
           ❌*) RUN_LABEL="View logs" ;;

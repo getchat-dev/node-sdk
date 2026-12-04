@@ -2,6 +2,9 @@
   "name": "@emby-chat/node-sdk",
   "version": "1.26.1",
   "description": "Official Node SDK for Emby Chat",
+  "engines": {
+    "node": ">=20"
+  },
   "packageManager": "npm@12.0.1",
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",
