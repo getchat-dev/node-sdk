@@ -371,6 +371,7 @@ export type ChatSetS3CredentialsResponse = { status?: boolean; modified?: boolea
 
 const resourceUploadUrlInput = z.object({
     body: z.object({
+        user_id: z.string().max(255),
         type: z.enum(['voice']),
         mime: z.string(),
         name: z.string().max(255).optional(),

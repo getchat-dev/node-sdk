@@ -536,7 +536,7 @@ never passes through this SDK.
 ```ts
 // 1. Ask for a place to put it.
 const slot = await emby.api.resourceUploadUrl({
-    body: { type: 'voice', mime: 'audio/mpeg', name: 'note.mp3', size: bytes.length },
+    body: { user_id: 'u-1', type: 'voice', mime: 'audio/mpeg', name: 'note.mp3', size: bytes.length },
 });
 
 // 2. Upload it yourself, with the headers you were given.
@@ -623,7 +623,7 @@ a 422:
 
 ```ts
 try {
-    await emby.api.resourceUploadUrl({ body: { type: 'voice', mime: 'audio/mpeg' } });
+    await emby.api.resourceUploadUrl({ body: { user_id: 'u-1', type: 'voice', mime: 'audio/mpeg' } });
 } catch (e) {
     const err = e as Error & { status: number; body: { message?: string } };
     if (err.status === 422) {

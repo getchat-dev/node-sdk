@@ -1717,6 +1717,7 @@ paths:
           application/json:
             schema:
               example:
+                user_id: u-1
                 type: voice
                 mime: audio/mpeg
                 name: delivery-update.mp3
@@ -1726,7 +1727,12 @@ paths:
               required:
                 - type
                 - mime
+                - user_id
               properties:
+                user_id:
+                  type: string
+                  maxLength: 255
+                  description: External ID of the user who owns the upload.
                 type:
                   type: string
                   enum: [voice]

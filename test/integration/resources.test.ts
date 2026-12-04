@@ -48,13 +48,21 @@ describe('resource pipeline', () => {
             server.respondWith(fixture);
 
             const r = await sdk.api.resourceUploadUrl({
-                body: { type: 'voice', mime: 'audio/mpeg', name: 'note.mp3', size: 51_200, chat_id: 'c1' },
+                body: {
+                    user_id: 'u1',
+                    type: 'voice',
+                    mime: 'audio/mpeg',
+                    name: 'note.mp3',
+                    size: 51_200,
+                    chat_id: 'c1',
+                },
             });
 
             const req = server.lastRequest!;
             assert.equal(req.method, 'POST');
             assert.equal(req.path, '/api/v1/resources/upload-url');
             assert.deepEqual(req.body, {
+                user_id: 'u1',
                 type: 'voice',
                 mime: 'audio/mpeg',
                 name: 'note.mp3',
@@ -70,15 +78,18 @@ describe('resource pipeline', () => {
             assert.equal(r.max_duration, 600);
         });
 
-        test('only type + mime are sent when nothing else is given', async () => {
+        test('only required fields are sent when nothing else is given', async () => {
             server.respondWith(loadFixture('resources/upload-url/success'));
-            await sdk.api.resourceUploadUrl({ body: { type: 'voice', mime: 'audio/ogg' } });
-            assert.deepEqual(server.lastRequest!.body, { type: 'voice', mime: 'audio/ogg' });
+            await sdk.api.resourceUploadUrl({ body: { user_id: 'u1', type: 'voice', mime: 'audio/ogg' } });
+            assert.deepEqual(server.lastRequest!.body, { user_id: 'u1', type: 'voice', mime: 'audio/ogg' });
         });
 
         test('per-call request options stay out of the body', async () => {
             server.respondWith(loadFixture('resources/upload-url/success'));
-            await sdk.api.resourceUploadUrl({ body: { type: 'voice', mime: 'audio/ogg' }, timeout: 5000 });
+            await sdk.api.resourceUploadUrl({
+                body: { user_id: 'u1', type: 'voice', mime: 'audio/ogg' },
+                timeout: 5000,
+            });
             const body = server.lastRequest!.body as JsonBody;
             assert.ok(!('timeout' in body), 'timeout leaked onto the wire');
         });
@@ -87,8 +98,8 @@ describe('resource pipeline', () => {
             // The backend decides (it answers 422 for an unsupported mime). Pinned
             // so that bringing a minLength back is a deliberate change.
             server.respondWith(loadFixture('resources/upload-url/success'));
-            await sdk.api.resourceUploadUrl({ body: { type: 'voice', mime: '' } });
-            assert.deepEqual(server.lastRequest!.body, { type: 'voice', mime: '' });
+            await sdk.api.resourceUploadUrl({ body: { user_id: 'u1', type: 'voice', mime: '' } });
+            assert.deepEqual(server.lastRequest!.body, { user_id: 'u1', type: 'voice', mime: '' });
         });
 
         describe('input validation (before anything is sent)', () => {
@@ -98,27 +109,38 @@ describe('resource pipeline', () => {
             };
 
             test('type outside the enum', async () => {
-                await rejects({ body: { type: 'photo' as 'voice', mime: 'image/png' } });
+                await rejects({ body: { user_id: 'u1', type: 'photo' as 'voice', mime: 'image/png' } });
             });
 
             test('mime missing', async () => {
-                await rejects({ body: { type: 'voice' } as { type: 'voice'; mime: string } });
+                await rejects({
+                    body: { user_id: 'u1', type: 'voice' } as { user_id: string; type: 'voice'; mime: string },
+                });
+            });
+
+            test('user_id missing', async () => {
+                const body = { type: 'voice' as const, mime: 'audio/ogg' };
+                await rejects({ body: body as typeof body & { user_id: string } });
+            });
+
+            test('user_id over 255 chars', async () => {
+                await rejects({ body: { user_id: 'u'.repeat(256), type: 'voice', mime: 'audio/ogg' } });
             });
 
             test('size below 1', async () => {
-                await rejects({ body: { type: 'voice', mime: 'audio/ogg', size: 0 } });
+                await rejects({ body: { user_id: 'u1', type: 'voice', mime: 'audio/ogg', size: 0 } });
             });
 
             test('fractional size', async () => {
-                await rejects({ body: { type: 'voice', mime: 'audio/ogg', size: 1.5 } });
+                await rejects({ body: { user_id: 'u1', type: 'voice', mime: 'audio/ogg', size: 1.5 } });
             });
 
             test('name over 255 chars', async () => {
-                await rejects({ body: { type: 'voice', mime: 'audio/ogg', name: 'n'.repeat(256) } });
+                await rejects({ body: { user_id: 'u1', type: 'voice', mime: 'audio/ogg', name: 'n'.repeat(256) } });
             });
 
             test('chat_id over 255 chars', async () => {
-                await rejects({ body: { type: 'voice', mime: 'audio/ogg', chat_id: 'c'.repeat(256) } });
+                await rejects({ body: { user_id: 'u1', type: 'voice', mime: 'audio/ogg', chat_id: 'c'.repeat(256) } });
             });
         });
 
@@ -127,7 +149,7 @@ describe('resource pipeline', () => {
                 server.respondWith(loadFixture('resources/upload-url/no-s3'));
 
                 await assert.rejects(
-                    sdk.api.resourceUploadUrl({ body: { type: 'voice', mime: 'audio/mpeg' } }),
+                    sdk.api.resourceUploadUrl({ body: { user_id: 'u1', type: 'voice', mime: 'audio/mpeg' } }),
                     (err: HttpErr) => {
                         assert.equal(err.status, 422);
                         assert.equal(err.body?.status, false);
@@ -145,7 +167,7 @@ describe('resource pipeline', () => {
                 server.respondWith(loadFixture('resources/upload-url/no-s3'));
 
                 await assert.rejects(
-                    retrying.api.resourceUploadUrl({ body: { type: 'voice', mime: 'audio/mpeg' } }),
+                    retrying.api.resourceUploadUrl({ body: { user_id: 'u1', type: 'voice', mime: 'audio/mpeg' } }),
                     (err: HttpErr) => err.status === 422,
                 );
                 assert.equal(server.requests.length, 1);
@@ -157,7 +179,9 @@ describe('resource pipeline', () => {
             server.respondWith(loadFixture('resources/upload-url/unknown-chat'));
 
             await assert.rejects(
-                sdk.api.resourceUploadUrl({ body: { type: 'voice', mime: 'audio/mpeg', chat_id: 'nope' } }),
+                sdk.api.resourceUploadUrl({
+                    body: { user_id: 'u1', type: 'voice', mime: 'audio/mpeg', chat_id: 'nope' },
+                }),
                 (err: HttpErr) => {
                     assert.equal(err.status, 404);
                     assert.equal(err.body?.message, 'Chat not found');

@@ -173,7 +173,9 @@ describe('live: voice messages', { skip: SKIP_REASON }, () => {
 
     /** Presign + upload, so a test that needs its own resource has one. Returns the resource id. */
     const freshUpload = async (mime = 'audio/wav', payload: Buffer = bytes): Promise<string> => {
-        const r = await sdk.api.resourceUploadUrl<AnyResp>({ body: { type: 'voice', mime, size: payload.length } });
+        const r = await sdk.api.resourceUploadUrl<AnyResp>({
+            body: { user_id: authorId, type: 'voice', mime, size: payload.length },
+        });
         await putToS3(r, payload);
         return String(r.resource_id);
     };
@@ -246,7 +248,13 @@ describe('live: voice messages', { skip: SKIP_REASON }, () => {
         let failure: HttpErr | null = null;
         try {
             answer = await sdk.api.resourceUploadUrl<AnyResp>({
-                body: { type: 'voice', mime: 'audio/wav', name: 'live-note.wav', size: bytes.length },
+                body: {
+                    user_id: authorId,
+                    type: 'voice',
+                    mime: 'audio/wav',
+                    name: 'live-note.wav',
+                    size: bytes.length,
+                },
             });
         } catch (e) {
             failure = e as HttpErr;
@@ -298,7 +306,7 @@ describe('live: voice messages', { skip: SKIP_REASON }, () => {
         // Whatever the tenant used before, it now writes where the tests are
         // allowed to write — and a URL has to come back.
         const r = await sdk.api.resourceUploadUrl<AnyResp>({
-            body: { type: 'voice', mime: 'audio/wav', name: 'live-note.wav', size: bytes.length },
+            body: { user_id: authorId, type: 'voice', mime: 'audio/wav', name: 'live-note.wav', size: bytes.length },
         });
         assertCompleteSlot(r);
         slot = r;
@@ -311,12 +319,15 @@ describe('live: voice messages', { skip: SKIP_REASON }, () => {
         // The mime we name is the only thing checked at this point — there are no
         // bytes yet. An image type and a made-up one are both turned away.
         for (const mime of ['image/png', 'audio/banana']) {
-            await assert.rejects(sdk.api.resourceUploadUrl({ body: { type: 'voice', mime, size: 1024 } }), (e) => {
-                const err = e as HttpErr;
-                assert.equal(err.status, 422, `expected a 422 for ${mime}, got ${describeError(e)}`);
-                t.diagnostic(`${mime} → ${err.body?.message ?? err.message}`);
-                return true;
-            });
+            await assert.rejects(
+                sdk.api.resourceUploadUrl({ body: { user_id: authorId, type: 'voice', mime, size: 1024 } }),
+                (e) => {
+                    const err = e as HttpErr;
+                    assert.equal(err.status, 422, `expected a 422 for ${mime}, got ${describeError(e)}`);
+                    t.diagnostic(`${mime} → ${err.body?.message ?? err.message}`);
+                    return true;
+                },
+            );
         }
     });
 
@@ -325,7 +336,7 @@ describe('live: voice messages', { skip: SKIP_REASON }, () => {
 
         // A fresh slot with nothing put behind it.
         const r = await sdk.api.resourceUploadUrl<AnyResp>({
-            body: { type: 'voice', mime: 'audio/wav', size: bytes.length },
+            body: { user_id: authorId, type: 'voice', mime: 'audio/wav', size: bytes.length },
         });
         await assert.rejects(sdk.api.resourceVerify({ path: { resource_id: String(r.resource_id) } }), (e) => {
             const err = e as HttpErr;
