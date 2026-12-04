@@ -7,8 +7,8 @@ can't reach.
 
 ## ⚠️ Safety
 
-**Never run against production.** The suites do aggressive cleanup — each `before`
-and `after` calls `tenant.clearData({ sync: true })`, which wipes the tenant's
+**Never run against production.** Several suites call
+`tenant.clearData({ sync: true })` during setup and teardown, which wipes the tenant's
 entire chat/user/message state. Use a dedicated staging/dev tenant.
 
 ## Prerequisites
@@ -79,8 +79,13 @@ Runs just the live suites; does not run unit/integration (those are covered by
 `npm test`). To run a single file:
 
 ```bash
-node --test --env-file=.env --import tsx test/live/happy-path.test.ts
+node --test --env-file=.env --import tsx test/live/chat-message-dates.test.ts
 ```
+
+The message-date suite records UTC time on the test runner before and after each write.
+Keep the runner and dev server clocks synchronized. To check a one-second window,
+at least one send in the target chat must start and finish in the same UTC second.
+The suite reports when it cannot establish that boundary.
 
 ## What's here
 
@@ -88,6 +93,7 @@ node --test --env-file=.env --import tsx test/live/happy-path.test.ts
 |---|---|
 | `_helpers.ts` | env loading, unique IDs, `clearTenant`, skip-if-no-creds gate |
 | `happy-path.test.ts` | the 10-step lifecycle: user→chats (all 4 types)→participants→messages (authored / stranger / recipient_id) →edit→delete→remove participant→user.chats |
+| `chat-message-dates.test.ts` | message creation times in one chat, inclusive start and exclusive end, equal and reversed bounds, invalid timestamps, and pagination. Deletes its two chats and test user. |
 | `wire-format.test.ts` | A/B probes for 5 openapi↔code disputes (with_owners, with_users/withUsers, isDeleted/isEdited, typing endpoint shape, is_deleted true vs '1') |
 | `edge-cases.test.ts` | adversarial inputs: duplicates, 404s, length/maxItems/maxProperties boundaries, unicode/emoji/path-traversal, auth failures, pagination, idempotency |
 | `participant-rights.test.ts` | PUT/GET/DELETE rights round-trip: set → read → flip → null-clear → delete-all, plus mute enforcement on the send API |
@@ -108,7 +114,7 @@ just pass/fail counts. A passing suite still carries useful information:
 
 ## Safety recap
 
-- Every suite clears the tenant in `before` AND `after`, even on test failure.
+- Running the full set of suites clears the tenant, even on test failure.
 - All resource IDs are unique (`${prefix}-${timestamp}-${hex(4)}`) — no collisions
   between parallel runs or with pre-existing prod data.
 - If cleanup fails (e.g. `tenant.clearData` disabled), warnings print but tests

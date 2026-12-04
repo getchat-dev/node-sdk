@@ -219,6 +219,8 @@ const chatMessagesInput = z.object({
         .object({
             limit: z.number().int().min(1).optional(),
             page: z.number().int().min(1).optional(),
+            created_from: z.string().optional(),
+            created_to: z.string().optional(),
             with_users: z.union([z.literal(0), z.literal(1)]).optional(),
             order: z.enum(['asc', 'desc']).optional(),
             isDeleted: z.string().optional(),

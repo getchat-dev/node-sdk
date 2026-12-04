@@ -729,6 +729,10 @@ export class Emby {
         };
 
         if (_.isFilledPlainObject(queryParams)) {
+            if (typeof queryParams.created_from === 'string') query.created_from = queryParams.created_from;
+            if (typeof queryParams.created_to === 'string') query.created_to = queryParams.created_to;
+            if (queryParams.order === 'asc' || queryParams.order === 'desc') query.order = queryParams.order;
+
             // extra: keep scalar values; coerce smart-booleans to 'true'/'false' strings
             // so the spec's `Record<string, string>` schema accepts them.
             if (_.isFilledPlainObject(queryParams.extra)) {

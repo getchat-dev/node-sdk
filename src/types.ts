@@ -280,7 +280,7 @@ export interface MessageInput {
     disable_notification?: boolean;
 }
 
-/** Output shape from the API. Note: created_at/updated_at are epoch ms (int64). */
+/** API message timestamps use Unix seconds. */
 export interface MessageResource {
     id: string;
     user_id: string;
@@ -412,6 +412,9 @@ export interface GetChatsQuery extends PaginationQuery {
 }
 
 export interface GetChatMessagesQuery extends PaginationQuery {
+    created_from?: string;
+    created_to?: string;
+    order?: SortOrder;
     with_users?: boolean;
     isDeleted?: boolean;
     isEdited?: boolean;

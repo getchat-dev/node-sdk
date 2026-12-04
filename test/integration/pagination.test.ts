@@ -481,6 +481,28 @@ describe('pagination helpers', () => {
             assert.equal(paging(server)[0].limit, '1000');
         });
 
+        test('keeps the creation window and sort order on every page', async () => {
+            server.respondWith(messagesPage(['m2'], { page: 1, pages: 2 }));
+            server.respondWith(messagesPage(['m1'], { page: 2, pages: 2 }));
+            const query = {
+                created_from: '2026-07-16T12:00:00',
+                created_to: '2026-07-16T12:00:02',
+                order: 'desc',
+            } as const;
+
+            const messages = await sdk.iterateMessagesFromChat('c1', { ...query }).toArray();
+
+            assert.deepEqual(
+                messages.map((message) => message.id),
+                ['m2', 'm1'],
+            );
+            assert.equal(server.requests.length, 2);
+            for (const request of server.requests) {
+                const { searchParams } = new URL(request.path!, server.baseUrl);
+                for (const [key, value] of Object.entries(query)) assert.equal(searchParams.get(key), value);
+            }
+        });
+
         test('filters are coerced the same way as in getMessagesFromChat', async () => {
             server.respondWith(messagesPage(['m1'], { page: 1, pages: 2 }));
             server.respondWith(messagesPage(['m2'], { page: 2, pages: 2 }));

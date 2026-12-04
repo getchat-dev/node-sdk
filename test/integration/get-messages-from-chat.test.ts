@@ -35,6 +35,20 @@ describe('Emby.getMessagesFromChat()', () => {
         assert.match(server.lastRequest!.path!, /limit=1/);
     });
 
+    test('forwards the creation window and sort order', async () => {
+        server.respondWith(loadFixture('chats/messages-list/empty'));
+        const query = {
+            created_from: '2026-07-16T12:00:00',
+            created_to: '2026-07-16T12:00:02',
+            order: 'desc',
+        } as const;
+
+        await sdk.getMessagesFromChat('c1', { ...query });
+
+        const { searchParams } = new URL(server.lastRequest!.path!, server.baseUrl);
+        for (const [key, value] of Object.entries(query)) assert.equal(searchParams.get(key), value);
+    });
+
     test('empty result', async () => {
         server.respondWith(loadFixture('chats/messages-list/empty'));
         const r = await sdk.getMessagesFromChat<{ messages: Record<string, unknown> }>('c1');

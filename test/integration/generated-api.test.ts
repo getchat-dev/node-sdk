@@ -69,6 +69,18 @@ describe('generated .api.* (openapi-driven, Zod-validated)', () => {
         });
     });
 
+    test('chatMessages sends both UTC boundaries unchanged to the specified chat', async () => {
+        server.respondWith(loadFixture('chats/messages-list/empty'));
+        const query = { created_from: '2024-02-29T23:59:59', created_to: '2024-03-01T00:00:00' };
+        await sdk.api.chatMessages({ path: { chat_id: 'support-42' }, query: { ...query } });
+
+        const request = server.lastRequest!;
+        const url = new URL(request.path!, server.baseUrl);
+        assert.equal(request.method, 'GET');
+        assert.equal(url.pathname, '/api/v1/chats/support-42/messages');
+        assert.deepEqual([...url.searchParams].sort(), Object.entries(query).sort());
+    });
+
     describe('chatSendMessage', () => {
         test('POST /chats/{chat_id}/messages with body', async () => {
             server.respondWith(loadFixture('chats/send-message/success'));
