@@ -5,7 +5,7 @@ Server-side Node SDK for [GetChat](https://getchat.dev). It does two things:
 1. Builds **signed chat links** so you can drop the chat UI into an iframe or a WebView.
 2. Talks to the **GetChat REST API** with your API token.
 
-Node 16 or newer, types included, ships as both CommonJS and ESM. The only thing
+Node 20 or newer, types included, ships as both CommonJS and ESM. The only thing
 it installs alongside itself is [zod](https://zod.dev), which checks what you send
 before it leaves your server — no HTTP client, no lodash, nothing else.
 
@@ -301,9 +301,7 @@ for (const id of r.chats_sort) {
   replacement, `with_owner`, puts the owner inside each chat — this method has no
   switch for it, so use [`emby.api.chatList`](#the-generated-api-methods) instead.
 - Dates must look exactly like `2026-07-16T12:00:00` — no time zone, no
-  milliseconds; anything else comes back as an error (422). And the server uses
-  **only one** of `created_from` / `created_to`: if `created_from` is there,
-  `created_to` is ignored.
+  milliseconds; anything else comes back as an error (422).
 - `chats` is an object of [`ChatResource`](#chatresource) keyed by chat id — but
   when nothing matched, the server sends an empty **array** `[]` instead. Walk
   `chats_sort` and you never have to think about it.
@@ -400,7 +398,12 @@ Types used here: [`GetChatMessagesQuery`](#getchatmessagesquery),
 #### `getMessagesFromChat`
 
 ```ts
-const r = await emby.getMessagesFromChat('support-42', { with_users: true }, 1, 100);
+const r = await emby.getMessagesFromChat('support-42', {
+    with_users: true,
+    created_from: '2026-07-16T12:00:00',
+    created_to: '2026-07-16T13:00:00',
+    order: 'desc',
+}, 1, 100);
 for (const id of r.messages_sort) {
     console.log(r.messages[id].user_id, r.messages[id].text);
 }
@@ -419,8 +422,13 @@ for (const id of r.messages_sort) {
 - `extra` filters on a message's extra data, one value per key. `null` finds
   messages where the field is empty or missing; `0` or `false` finds everything
   that isn't `true`, including messages that never had the field at all.
-- Sorting (`order: 'asc' | 'desc'`) is only available through
-  [`emby.api.chatMessages`](#the-generated-api-methods).
+- `created_from` includes messages at or after the given time. `created_to`
+  includes messages before the given time. Pass either bound or both. Use UTC
+  in `YYYY-MM-DDTHH:mm:ss` format, without a time zone suffix or milliseconds.
+  Equal bounds return no messages. An invalid date or a reversed range returns
+  HTTP 422.
+- Sorting (`order: 'asc' | 'desc'`) uses message sequence (`seq`) and defaults
+  to `'asc'`.
 
 #### `iterateMessagesFromChat`
 
@@ -434,6 +442,9 @@ Every page of a chat's messages — see
 [Walking a whole list](#walking-a-whole-list). Note that here the page size lives
 in the query object (`{ limit: 200 }`), not in a positional argument, and that
 messages arriving while you walk shift the pages under you.
+
+This method supports the date filters and sorting described under
+[`getMessagesFromChat`](#getmessagesfromchat).
 
 #### `sendMessage`
 
@@ -1182,7 +1193,7 @@ those spellings need a cast, so a plain `true` is easier.
 | `page` / `limit` | `number` | Pages. **Pass `limit`** — otherwise it's 1. The most you can ask for is 1000 |
 | `type` | [`ChatType`](#where-the-types-lag-behind-the-api) | Only chats of one kind |
 | `owner` | `string` | Only chats of one owner |
-| `created_from` / `created_to` | `string` | When the chat was created, as `2026-07-16T12:00:00`. Only one of the two is used |
+| `created_from` / `created_to` | `string` | When the chat was created, as `2026-07-16T12:00:00` |
 | `last_message_from` / `last_message_to` | `string` | When the last message arrived, same format |
 | `metadata` | [`StringMap`](#extramap-and-stringmap) | Match metadata; `null` finds chats where the key is missing |
 | `with_owners` | `boolean` | On its way out — adds a separate `users` list |
@@ -1191,6 +1202,8 @@ those spellings need a cast, so a plain `true` is easier.
 
 | Field | Type | What it does |
 | --- | --- | --- |
+| `created_from` / `created_to` | `string` | UTC creation window, inclusive start and exclusive end |
+| `order` | `'asc' \| 'desc'` | Sort by message sequence. Defaults to `'asc'` |
 | `with_users` | `boolean` | Add a `users` list next to the messages |
 | `isDeleted` | `boolean` | Only deleted messages, or only the live ones |
 | `isEdited` | `boolean` | Only edited messages, or only the untouched ones |

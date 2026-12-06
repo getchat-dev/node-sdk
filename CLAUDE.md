@@ -106,11 +106,14 @@ The per-call fields (`signal`/`timeout`/`retries`/`retryDelay`) ride every `.api
 `getChats`, `getChatInfo`, `getMessagesFromChat`, `sendMessage`, `updateMessage`, `deleteMessage`, `sendTyping`, `addParticipantsToChat`, plus the chat/user CRUD wrappers (`createChat`, `updateChat`, `deleteChat`, `getChatParticipants`, `removeParticipantFromChat`, `createUser`, `getUser`, `updateUser`, `deleteUser`, `getUserChats`) — historically each contained business logic beyond plain OpenAPI passthrough. **As of 1.13 they all delegate into `.api.*`** through small adapter logic that:
 
 - coerces lenient inputs (`with_owners: 'yes' | true | 1` → spec `0|1` integer; `isDeleted/isEdited/withUsers` smart-bool → integer; `withUsers` legacy field name accepted alongside spec `with_users`);
+- supports `created_from`, `created_to` and `order` in `getMessagesFromChat` and `iterateMessagesFromChat`;
 - normalizes chat/participant payloads (`normalizeChat`, `normalizeParticipant`);
 - clamps pagination (`Math.max(page,1)`, `Math.min(limit,1000)`);
 - splits chat id out of `sendMessage`/`updateMessage`/`deleteMessage` arguments into the `path` slot;
 - accepts a file on `sendMessage` (1.26): the object form of `MessageTextInput` also takes `attachment_id` (from the resource pipeline: `.api.resourceUploadUrl` → PUT to S3 → `.api.resourceVerify` → poll `.api.resourceShow` until `ready`; reusable within a bucket) or the deprecated `voice_url` (a link the backend downloads). The spec says one or the other only in prose, so the SDK doesn't enforce it — the backend answers 422. With a file, `text` is optional and an empty one is dropped rather than sent as an empty caption — `"message text is required"` still throws when there is neither. Unknown keys are dropped, so the pre-release `voice_id` also ends in that error;
 - preserves the original error messages (`"chat id isn't passed"`, `"message text is required"`, etc.) so callers' regex matches keep working.
+
+`resourceUploadUrl` requires the upload owner's external ID in `body.user_id`.
 
 The public signatures in `src/index.ts` are stable consumer API and **must not be changed** without a version bump. The wire format they produce is now spec-aligned (e.g. `is_deleted: true` boolean, was `'1'` string before 1.13; `with_users=1` snake_case wire, was buggy `withUsers=1` before — backend silently ignored it). Backend is lenient and accepts both forms in most places, but wherever live tests revealed a divergence, the spec was patched and the adapter brought into line.
 
