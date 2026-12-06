@@ -17,10 +17,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v4
-    - uses: actions/setup-node@v4
+    - uses: actions/checkout@v5
+    - uses: actions/setup-node@v5
       with:
         node-version: '22'
+        package-manager-cache: false
     - run: npm ci
     - run: npm run build
     # Dual publish — both entry points must be emitted, or consumers on one
@@ -33,10 +34,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v4
-    - uses: actions/setup-node@v4
+    - uses: actions/checkout@v5
+    - uses: actions/setup-node@v5
       with:
         node-version: '22'
+        package-manager-cache: false
     - run: npm ci
     - run: npm run typecheck
     - run: npm run check
@@ -53,10 +55,11 @@ jobs:
         node: ['20', '22', '24']
 
     steps:
-    - uses: actions/checkout@v4
-    - uses: actions/setup-node@v4
+    - uses: actions/checkout@v5
+    - uses: actions/setup-node@v5
       with:
         node-version: ${{ matrix.node }}
+        package-manager-cache: false
     - run: npm ci
     - run: npm test
 
@@ -70,10 +73,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v4
-    - uses: actions/setup-node@v4
+    - uses: actions/checkout@v5
+    - uses: actions/setup-node@v5
       with:
         node-version: '22'
+        package-manager-cache: false
 
     - run: npm ci
 
@@ -124,8 +128,8 @@ jobs:
       id-token: write   # mint the OIDC token npm trusted publishing verifies
 
     steps:
-    - uses: actions/checkout@v4
-    - uses: actions/setup-node@v4
+    - uses: actions/checkout@v5
+    - uses: actions/setup-node@v5
       with:
         node-version: '22'
         registry-url: 'https://registry.npmjs.org'
